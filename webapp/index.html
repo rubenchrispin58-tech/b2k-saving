@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>RushArcade HTG</title>
+<title>RushKob HTG — Course Animée</title>
 <style>
 :root {
   --sky: linear-gradient(180deg, #4fa8f6 0%, #9fd2fc 45%, #e6f2ff 100%);
@@ -49,6 +49,7 @@ body {
 .field { margin-bottom: 10px; }
 .field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #1e293b; }
 .field input { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 12px; font-size: 14px; outline: none; }
+.field input:focus { border-color: var(--blue-2); }
 .hint { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
 .wallet-banner { background: linear-gradient(135deg, #1976d2, #0d47a1); color: #fff; border-radius: 20px; padding: 15px; margin-bottom: 12px; box-shadow: 0 8px 20px rgba(13, 71, 161, 0.25); }
 .wallet-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
@@ -73,14 +74,14 @@ body {
 .hidden { display: none !important; }
 .log-box { background: var(--soft); border-radius: 12px; padding: 10px; font-size: 12px; margin-top: 10px; line-height: 1.45; }
 
-/* JEU RUNNER 3 VOIES */
+/* ARÈNE ANIMÉE */
 .runner-wrap {
-  background: #0f172a;
+  background: #091326;
   border-radius: 20px;
-  padding: 12px;
+  padding: 10px;
   color: #fff;
   margin-bottom: 12px;
-  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.35);
+  box-shadow: 0 12px 26px rgba(9, 19, 38, 0.45);
 }
 .hud {
   display: flex;
@@ -89,18 +90,20 @@ body {
   margin-bottom: 8px;
   font-size: 12px;
   font-weight: 800;
+  gap: 6px;
 }
 .hud-pill {
   background: rgba(255, 255, 255, 0.12);
-  padding: 6px 10px;
+  padding: 6px 9px;
   border-radius: 10px;
+  white-space: nowrap;
 }
 canvas#gameCanvas {
   width: 100%;
-  height: 340px;
+  height: 410px;
   display: block;
   border-radius: 14px;
-  background: #1e293b;
+  background: #0c1d3a;
   touch-action: none;
 }
 .controls-row {
@@ -115,11 +118,11 @@ canvas#gameCanvas {
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 12px;
   padding: 12px 6px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
   cursor: pointer;
 }
-.ctrl-btn:active { background: rgba(59, 130, 246, 0.45); }
+.ctrl-btn:active { background: rgba(59, 130, 246, 0.5); }
 </style>
 </head>
 <body>
@@ -136,7 +139,7 @@ canvas#gameCanvas {
   <!-- ÉCRAN AUTH -->
   <div id="view-auth">
     <div class="card hero">
-      <div class="logo">Rush<span>Arcade</span></div>
+      <div class="logo">Rush<span>Kob</span></div>
       <div class="tagline" id="tagline">Kouri vit. Bat rekò. Genyen kòb.</div>
       <div class="mascot">🏃🏾‍♂️</div>
       <button class="btn btn-gold" id="btnStartAuth">🔑 Konekte / Kreye kont</button>
@@ -190,14 +193,15 @@ canvas#gameCanvas {
       </div>
     </div>
 
-    <!-- ARÈNE DE COURSE 3 VOIES -->
+    <!-- ARÈNE DE COURSE ANIMÉE EN PERSPECTIVE -->
     <div class="runner-wrap hidden" id="runnerArena">
       <div class="hud">
         <div class="hud-pill" id="hudMode">🎯 Defi</div>
         <div class="hud-pill" id="hudMeters">0 m</div>
+        <div class="hud-pill" id="hudCoins">🪙 0</div>
         <div class="hud-pill" style="color:#4ade80" id="hudGain">+0 HTG</div>
       </div>
-      <canvas id="gameCanvas" width="360" height="340"></canvas>
+      <canvas id="gameCanvas" width="380" height="410"></canvas>
       <div class="controls-row">
         <button class="ctrl-btn" id="btnLeft">⬅️ Goch</button>
         <button class="ctrl-btn" id="btnJump">⬆️ Sote</button>
@@ -224,7 +228,7 @@ canvas#gameCanvas {
         <div class="mode-sub">Kouri pi lwen posib pou monte nan klasman an</div>
       </div>
 
-      <div class="log-box" id="gameLog">Glise agoch / adwat oswa itilize bouton yo pou evite obstak yo.</div>
+      <div class="log-box" id="gameLog">Glise agoch / adwat oswa anwo pou sote. Chak mèt konte !</div>
     </div>
   </div>
 
@@ -274,6 +278,14 @@ canvas#gameCanvas {
 </nav>
 
 <script>
+/* ───────── CONFIGURATION DE TON MINI-JEU ───────── */
+const GAME_CONFIG = {
+  baseSpeed: 0.011,
+  maxSpeed: 0.024,
+  coinBonusHtg: 4,
+  busColors: ["#e53935", "#1e88e5", "#fbc02d", "#8e24aa"]
+};
+
 const state = {
   lang: "kr",
   loggedIn: false,
@@ -333,10 +345,31 @@ function switchTab(tab) {
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
 }
 
-/* ───────── MOTEUR RUNNER 3 VOIES ───────── */
+/* ───────── MOTEUR ANIMÉ EN PERSPECTIVE ───────── */
 const canvas = $("gameCanvas");
 const ctx = canvas.getContext("2d");
 let runGame = null;
+
+// projette une position de voie (-1, 0, 1) et profondeur d (0 = joueur, 1 = horizon)
+function projectPoint(laneIndex, d, W, H) {
+  const horizonY = H * 0.34;
+  const bottomY = H * 0.94;
+  const t = Math.pow(1 - d, 1.45); // 0 à l'horizon, 1 au joueur
+  const y = horizonY + (bottomY - horizonY) * t;
+
+  const topRoadHalf = W * 0.13;
+  const botRoadHalf = W * 0.45;
+  const halfW = topRoadHalf + (botRoadHalf - topRoadHalf) * t;
+  const centerX = W * 0.5;
+  const laneOffset = (laneIndex - 1) * (halfW * 0.66);
+
+  return {
+    x: centerX + laneOffset,
+    y,
+    scale: 0.16 + 1.05 * t,
+    roadHalf: halfW
+  };
+}
 
 function startRunner(modeName, stake, ratePerMeter, maxWinCap) {
   if (state.balance < stake) {
@@ -357,15 +390,18 @@ function startRunner(modeName, stake, ratePerMeter, maxWinCap) {
     stake,
     ratePerMeter,
     maxWinCap,
-    lane: 1, // 0 = gauche, 1 = milieu, 2 = droite
-    jumpTimer: 0,
+    lane: 1,
+    visualLane: 1,
+    jumpPhase: 0,
     meters: 0,
+    coinsCollected: 0,
+    coinBonus: 0,
     earned: 0,
-    speed: 4.4,
-    obstacles: [],
-    coins: [],
-    spawnTick: 0,
-    roadOffset: 0
+    speed: GAME_CONFIG.baseSpeed,
+    scroll: 0,
+    items: [], // { type: 'cone' | 'bus' | 'coin', lane, d, color }
+    spawnCooldown: 0,
+    animTime: 0
   };
   requestAnimationFrame(loopRunner);
 }
@@ -377,7 +413,7 @@ function moveLane(dir) {
 
 function jumpRunner() {
   if (!runGame || !runGame.active) return;
-  if (runGame.jumpTimer <= 0) runGame.jumpTimer = 26;
+  if (runGame.jumpPhase <= 0) runGame.jumpPhase = 1.0;
 }
 
 function finishRunner(crashed) {
@@ -391,16 +427,17 @@ function finishRunner(crashed) {
   $("modesCard").classList.remove("hidden");
 
   if (crashed) {
-    state.points += Math.floor(metersFinal / 2);
-    $("gameLog").textContent = `💥 Ou frape yon obstak a ${metersFinal} m ! Mise ${g.stake} HTG pèdi (+${Math.floor(metersFinal / 2)} pwen).`;
+    const pts = Math.floor(metersFinal / 2) + g.coinsCollected * 15;
+    state.points += pts;
+    $("gameLog").textContent = `💥 Obstak frape a ${metersFinal} m ! Mise ${g.stake} HTG pèdi (+${pts} pwen).`;
   } else {
     const payout = Math.min(g.maxWinCap, Math.floor(g.earned));
     if (state.houseReserve >= payout && payout > 0) {
       state.houseReserve -= payout;
       state.balance += payout;
       state.withdrawable += Math.max(0, payout - g.stake);
-      state.points += metersFinal;
-      $("gameLog").textContent = `💰 Bravo ! Ou sispann a ${metersFinal} m epi ou pran ${payout} HTG (+${metersFinal} pwen).`;
+      state.points += metersFinal + g.coinsCollected * 25;
+      $("gameLog").textContent = `💰 Bravo ! Ou sispann a ${metersFinal} m (${g.coinsCollected} pyès) epi ou pran ${payout} HTG.`;
     } else {
       state.balance += g.stake;
       $("gameLog").textContent = `⚠️ Kous fini a ${metersFinal} m (mise ${g.stake} HTG retounen).`;
@@ -409,100 +446,278 @@ function finishRunner(crashed) {
   refreshUI();
 }
 
+function drawBackground(W, H, scroll, animTime) {
+  const horizonY = H * 0.34;
+
+  // Ciel nuit étoilé
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+  skyGrad.addColorStop(0, "#071633");
+  skyGrad.addColorStop(0.65, "#153d7a");
+  skyGrad.addColorStop(1, "#2b6cb0");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, horizonY + 4);
+
+  // Étoiles
+  ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < 18; i++) {
+    const sx = ((i * 67 + 23) % W);
+    const sy = ((i * 29 + 11) % (horizonY - 35));
+    const r = (i % 3 === 0) ? 1.8 : 1.1;
+    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(animTime * 0.05 + i);
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Pleine lune
+  ctx.fillStyle = "#fff9db";
+  ctx.beginPath();
+  ctx.arc(W * 0.5, horizonY * 0.38, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Colline / silhouette lointaine
+  ctx.fillStyle = "#16324f";
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY);
+  ctx.lineTo(0, horizonY - 22);
+  ctx.lineTo(W * 0.25, horizonY - 36);
+  ctx.lineTo(W * 0.5, horizonY - 52);
+  ctx.lineTo(W * 0.78, horizonY - 30);
+  ctx.lineTo(W, horizonY - 18);
+  ctx.lineTo(W, horizonY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Sol latéral (trottoir + pelouse)
+  const groundGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+  groundGrad.addColorStop(0, "#1b4332");
+  groundGrad.addColorStop(1, "#0d2818");
+  ctx.fillStyle = groundGrad;
+  ctx.fillRect(0, horizonY, W, H - horizonY);
+
+  // Route trapézoïdale
+  const topLeft = projectPoint(-0.5, 0.99, W, H);
+  const topRight = projectPoint(3.5, 0.99, W, H);
+  const botLeft = projectPoint(-0.5, 0.02, W, H);
+  const botRight = projectPoint(3.5, 0.02, W, H);
+
+  ctx.fillStyle = "#263238";
+  ctx.beginPath();
+  ctx.moveTo(W * 0.5 - topLeft.roadHalf, horizonY);
+  ctx.lineTo(W * 0.5 + topRight.roadHalf, horizonY);
+  ctx.lineTo(W * 0.5 + botRight.roadHalf, H);
+  ctx.lineTo(W * 0.5 - botLeft.roadHalf, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bordures jaunes / trottoirs
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.5 - topLeft.roadHalf, horizonY);
+  ctx.lineTo(W * 0.5 - botLeft.roadHalf, H);
+  ctx.moveTo(W * 0.5 + topRight.roadHalf, horizonY);
+  ctx.lineTo(W * 0.5 + botRight.roadHalf, H);
+  ctx.stroke();
+
+  // Lignes pointillées des voies qui défilent
+  for (let laneSep = 0.5; laneSep <= 1.5; laneSep += 1) {
+    for (let k = 0; k < 8; k++) {
+      const d1 = ((k / 8) + scroll) % 1;
+      const d2 = Math.min(0.99, d1 + 0.065);
+      if (d2 <= d1) continue;
+      const p1 = projectPoint(laneSep, d1, W, H);
+      const p2 = projectPoint(laneSep, d2, W, H);
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.lineWidth = Math.max(1.5, 4 * p1.scale);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+  }
+
+  // Palmiers / lampadaires animés sur les côtés
+  for (let side of [-1, 1]) {
+    for (let k = 0; k < 4; k++) {
+      const d = ((k / 4) + scroll) % 1;
+      const p = projectPoint(side < 0 ? -0.65 : 2.65, d, W, H);
+      const h = 48 * p.scale;
+      ctx.strokeStyle = "#5d4037";
+      ctx.lineWidth = Math.max(2, 5 * p.scale);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.quadraticCurveTo(p.x + side * 6 * p.scale, p.y - h * 0.5, p.x + side * 3 * p.scale, p.y - h);
+      ctx.stroke();
+
+      // Feuilles de palmier
+      ctx.fillStyle = "#2ecc71";
+      for (let a = -2; a <= 2; a++) {
+        ctx.beginPath();
+        ctx.ellipse(p.x + side * 3 * p.scale + a * 6 * p.scale, p.y - h, 9 * p.scale, 3.5 * p.scale, a * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+function drawRunner(W, H, g) {
+  const p = projectPoint(g.visualLane, 0.08, W, H);
+  const jumpLift = g.jumpPhase > 0 ? Math.sin(g.jumpPhase * Math.PI) * 34 : 0;
+  const runSwing = Math.sin(g.animTime * 0.28) * 9;
+
+  // Ombre au sol
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y + 4, 18 * (1 - jumpLift / 90), 6 * (1 - jumpLift / 90), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const baseY = p.y - jumpLift;
+
+  // Jambes animées
+  ctx.strokeStyle = "#1565c0";
+  ctx.lineWidth = 6.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(p.x - 5, baseY - 14);
+  ctx.lineTo(p.x - 6 - runSwing * 0.6, baseY);
+  ctx.moveTo(p.x + 5, baseY - 14);
+  ctx.lineTo(p.x + 6 + runSwing * 0.6, baseY);
+  ctx.stroke();
+
+  // T-shirt blanc
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.roundRect(p.x - 11, baseY - 31, 22, 18, 5);
+  ctx.fill();
+
+  // Bras animés
+  ctx.strokeStyle = "#8d5524";
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(p.x - 12, baseY - 27);
+  ctx.lineTo(p.x - 16, baseY - 18 + runSwing * 0.45);
+  ctx.moveTo(p.x + 12, baseY - 27);
+  ctx.lineTo(p.x + 16, baseY - 18 - runSwing * 0.45);
+  ctx.stroke();
+
+  // Tête + casquette rouge
+  ctx.fillStyle = "#8d5524";
+  ctx.beginPath();
+  ctx.arc(p.x, baseY - 38, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#e53935";
+  ctx.beginPath();
+  ctx.arc(p.x, baseY - 40, 9.5, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(p.x - 10, baseY - 41, 20, 4);
+}
+
 function loopRunner() {
   if (!runGame || !runGame.active) return;
   const g = runGame;
   const W = canvas.width;
   const H = canvas.height;
-  const laneW = W / 3;
 
-  g.meters += g.speed * 0.22;
-  g.speed = Math.min(9.5, 4.4 + g.meters * 0.004);
-  g.earned = Math.min(g.maxWinCap, g.meters * g.ratePerMeter);
-  if (g.jumpTimer > 0) g.jumpTimer--;
+  g.animTime++;
+  g.speed = Math.min(GAME_CONFIG.maxSpeed, GAME_CONFIG.baseSpeed + g.meters * 0.000015);
+  g.meters += g.speed * 26;
+  g.scroll = (g.scroll + g.speed * 1.4) % 1;
+  g.visualLane += (g.lane - g.visualLane) * 0.24;
+
+  if (g.jumpPhase > 0) {
+    g.jumpPhase -= 0.045;
+    if (g.jumpPhase < 0) g.jumpPhase = 0;
+  }
+
+  g.earned = Math.min(g.maxWinCap, g.meters * g.ratePerMeter + g.coinBonus);
 
   $("hudMeters").textContent = `${Math.floor(g.meters)} m`;
+  $("hudCoins").textContent = `🪙 ${g.coinsCollected}`;
   $("hudGain").textContent = `+${Math.floor(g.earned)} HTG`;
 
-  g.spawnTick++;
-  if (g.spawnTick % Math.max(26, Math.floor(54 - g.speed * 2.5)) === 0) {
+  // Apparition des obstacles et pièces
+  g.spawnCooldown--;
+  if (g.spawnCooldown <= 0) {
+    g.spawnCooldown = Math.max(24, Math.floor(46 - g.meters * 0.01));
     const obsLane = Math.floor(Math.random() * 3);
-    const lowBarrier = Math.random() < 0.45;
-    g.obstacles.push({ lane: obsLane, y: -40, low: lowBarrier });
-    const coinLane = (obsLane + 1 + Math.floor(Math.random() * 2)) % 3;
-    g.coins.push({ lane: coinLane, y: -40 });
+    const isBus = Math.random() < 0.55;
+    g.items.push({
+      type: isBus ? "bus" : "cone",
+      lane: obsLane,
+      d: 0.96,
+      color: GAME_CONFIG.busColors[Math.floor(Math.random() * GAME_CONFIG.busColors.length)]
+    });
+    const coinLane = (obsLane + 1) % 3;
+    g.items.push({ type: "coin", lane: coinLane, d: 0.92 });
   }
 
-  // Fond route
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(0, 0, W, H);
+  drawBackground(W, H, g.scroll, g.animTime);
 
-  // Bandes des 3 voies
-  g.roadOffset = (g.roadOffset + g.speed * 2.4) % 40;
-  ctx.strokeStyle = "rgba(255,255,255,0.22)";
-  ctx.lineWidth = 3;
-  ctx.setLineDash([20, 20]);
-  ctx.lineDashOffset = -g.roadOffset;
-  for (let i = 1; i <= 2; i++) {
-    ctx.beginPath();
-    ctx.moveTo(laneW * i, 0);
-    ctx.lineTo(laneW * i, H);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
+  // Mise à jour et dessin des objets du fond vers l'avant
+  g.items.sort((a, b) => b.d - a.d);
+  for (let i = g.items.length - 1; i >= 0; i--) {
+    const it = g.items[i];
+    it.d -= g.speed * 1.25;
+    const p = projectPoint(it.lane, it.d, W, H);
 
-  // Pièces HTG
-  for (let i = g.coins.length - 1; i >= 0; i--) {
-    const c = g.coins[i];
-    c.y += g.speed * 2.2;
-    const cx = c.lane * laneW + laneW / 2;
-    ctx.fillStyle = "#facc15";
-    ctx.beginPath();
-    ctx.arc(cx, c.y, 11, 0, Math.PI * 2);
-    ctx.fill();
-    if (c.lane === g.lane && Math.abs(c.y - (H - 55)) < 26) {
-      g.earned = Math.min(g.maxWinCap, g.earned + 5);
-      g.coins.splice(i, 1);
-      continue;
-    }
-    if (c.y > H + 30) g.coins.splice(i, 1);
-  }
+    if (it.type === "coin") {
+      const r = Math.max(3, 10 * p.scale);
+      const bob = Math.sin(g.animTime * 0.15 + i) * 3 * p.scale;
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - 14 * p.scale + bob, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = Math.max(1, 2 * p.scale);
+      ctx.stroke();
 
-  // Obstacles
-  const playerY = H - 55;
-  for (let i = g.obstacles.length - 1; i >= 0; i--) {
-    const o = g.obstacles[i];
-    o.y += g.speed * 2.2;
-    const ox = o.lane * laneW + 14;
-    const ow = laneW - 28;
-    const oh = o.low ? 24 : 44;
+      if (it.d < 0.15 && it.d > 0.02 && it.lane === g.lane) {
+        g.coinsCollected++;
+        g.coinBonus = Math.min(g.maxWinCap, g.coinBonus + GAME_CONFIG.coinBonusHtg);
+        g.items.splice(i, 1);
+        continue;
+      }
+    } else if (it.type === "cone") {
+      const w = Math.max(8, 22 * p.scale);
+      const h = Math.max(10, 24 * p.scale);
+      ctx.fillStyle = "#ff6d00";
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - h);
+      ctx.lineTo(p.x - w * 0.5, p.y);
+      ctx.lineTo(p.x + w * 0.5, p.y);
+      ctx.closePath();
+      ctx.fill();
 
-    ctx.fillStyle = o.low ? "#f97316" : "#ef4444";
-    ctx.fillRect(ox, o.y, ow, oh);
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 11px sans-serif";
-    ctx.fillText(o.low ? "SOTE" : "BUS", ox + ow / 2 - 14, o.y + oh / 2 + 4);
+      // Collision cône (évitable en sautant)
+      if (it.d < 0.14 && it.d > 0.03 && it.lane === g.lane && g.jumpPhase < 0.25) {
+        finishRunner(true);
+        return;
+      }
+    } else if (it.type === "bus") {
+      const w = Math.max(16, 46 * p.scale);
+      const h = Math.max(20, 56 * p.scale);
+      ctx.fillStyle = it.color;
+      ctx.beginPath();
+      ctx.roundRect(p.x - w * 0.5, p.y - h, w, h, Math.max(3, 8 * p.scale));
+      ctx.fill();
 
-    if (o.lane === g.lane && Math.abs((o.y + oh / 2) - playerY) < 26) {
-      if (!(o.low && g.jumpTimer > 0)) {
+      // Pare-brise
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillRect(p.x - w * 0.36, p.y - h + h * 0.15, w * 0.72, h * 0.24);
+
+      if (it.d < 0.15 && it.d > 0.03 && it.lane === g.lane) {
         finishRunner(true);
         return;
       }
     }
-    if (o.y > H + 50) g.obstacles.splice(i, 1);
+
+    if (it.d <= -0.05) g.items.splice(i, 1);
   }
 
-  // Coureur
-  const px = g.lane * laneW + laneW / 2;
-  const jumpScale = g.jumpTimer > 0 ? 1.28 : 1.0;
-  ctx.fillStyle = g.jumpTimer > 0 ? "#38bdf8" : "#22c55e";
-  ctx.beginPath();
-  ctx.arc(px, playerY, 18 * jumpScale, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "bold 11px sans-serif";
-  ctx.fillText("B2K", px - 11, playerY + 4);
-
+  drawRunner(W, H, g);
   requestAnimationFrame(loopRunner);
 }
 
