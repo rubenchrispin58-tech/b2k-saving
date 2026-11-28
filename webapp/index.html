@@ -2,12 +2,11 @@
 <html lang="kr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>RushArcade HTG — Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>RushArcade HTG</title>
 <style>
 :root {
-  --bg: #d9ecff;
-  --sky: linear-gradient(180deg, #64b5f6 0%, #bbdefb 42%, #e8f3ff 100%);
+  --sky: linear-gradient(180deg, #4fa8f6 0%, #9fd2fc 45%, #e6f2ff 100%);
   --card: #ffffff;
   --soft: #eef5fc;
   --blue: #1565c0;
@@ -15,266 +14,112 @@
   --gold: #fbc02d;
   --gold-dark: #c79100;
   --purple: #673ab7;
-  --red: #c62828;
+  --red: #d32f2f;
   --text: #0f172a;
   --muted: #64748b;
   --border: #dbeafe;
-  --ok: #16a34a;
 }
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
 body {
   background: var(--sky);
   color: var(--text);
   min-height: 100vh;
   padding-bottom: 84px;
+  overflow-x: hidden;
 }
-.app {
-  max-width: 440px;
-  margin: 0 auto;
-  padding: 12px 14px 24px;
-}
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-.lang-switch {
-  display: flex;
-  background: rgba(15, 23, 42, 0.85);
-  border-radius: 999px;
-  padding: 3px;
-  gap: 2px;
-}
-.lang-btn {
-  border: 0;
-  background: transparent;
-  color: #e2e8f0;
-  font-weight: 800;
-  font-size: 11px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-}
-.lang-btn.active {
-  background: #ffffff;
-  color: var(--text);
-}
-.reserve-pill {
-  background: rgba(15, 23, 42, 0.82);
-  color: #fde047;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 7px 11px;
-  border-radius: 999px;
-}
-.card {
-  background: var(--card);
-  border-radius: 20px;
-  padding: 15px;
-  box-shadow: 0 8px 22px rgba(21, 101, 192, 0.12);
-  border: 1px solid var(--border);
-  margin-bottom: 12px;
-}
-.hero {
-  text-align: center;
-  padding: 18px 14px;
-}
-.logo {
-  font-size: 30px;
-  font-weight: 900;
-  color: var(--blue);
-  letter-spacing: -0.5px;
-}
+.app { max-width: 440px; margin: 0 auto; padding: 12px 14px 24px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.lang-switch { display: flex; background: rgba(15, 23, 42, 0.85); border-radius: 999px; padding: 3px; gap: 2px; }
+.lang-btn { border: 0; background: transparent; color: #e2e8f0; font-weight: 800; font-size: 11px; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.lang-btn.active { background: #fff; color: var(--text); }
+.reserve-pill { background: rgba(15, 23, 42, 0.85); color: #fde047; font-size: 11px; font-weight: 800; padding: 7px 11px; border-radius: 999px; }
+.card { background: var(--card); border-radius: 20px; padding: 15px; box-shadow: 0 8px 22px rgba(21, 101, 192, 0.12); border: 1px solid var(--border); margin-bottom: 12px; }
+.hero { text-align: center; padding: 18px 14px; }
+.logo { font-size: 32px; font-weight: 900; color: var(--blue); letter-spacing: -0.5px; }
 .logo span { color: var(--gold-dark); }
-.tagline {
-  font-size: 13px;
-  font-weight: 700;
-  color: #334155;
-  margin: 6px 0 14px;
-}
-.mascot {
-  width: 110px;
-  height: 110px;
-  margin: 0 auto 14px;
-  border-radius: 28px;
-  background: linear-gradient(135deg, #1e88e5, #0d47a1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 48px;
-  box-shadow: 0 10px 20px rgba(13, 71, 161, 0.28);
-}
-.btn {
-  width: 100%;
-  border: 0;
-  border-radius: 14px;
-  padding: 13px 16px;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.btn-gold {
-  background: linear-gradient(180deg, #ffd54f, var(--gold));
-  color: #1e293b;
-  box-shadow: 0 4px 0 var(--gold-dark);
-}
-.btn-blue {
-  background: var(--blue-2);
-  color: #fff;
-}
-.btn-soft {
-  background: var(--soft);
-  color: var(--text);
-}
-.tabs-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: var(--soft);
-  border-radius: 12px;
-  padding: 4px;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-.tab-2 {
-  border: 0;
-  background: transparent;
-  padding: 9px;
-  border-radius: 9px;
-  font-weight: 800;
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--muted);
-}
-.tab-2.active {
-  background: var(--blue-2);
-  color: #fff;
-}
+.tagline { font-size: 13px; font-weight: 700; color: #334155; margin: 6px 0 14px; }
+.mascot { width: 112px; height: 112px; margin: 0 auto 14px; border-radius: 28px; background: linear-gradient(135deg, #1e88e5, #0d47a1); display: flex; align-items: center; justify-content: center; font-size: 52px; box-shadow: 0 10px 20px rgba(13, 71, 161, 0.28); }
+.btn { width: 100%; border: 0; border-radius: 14px; padding: 13px 16px; font-size: 14px; font-weight: 800; cursor: pointer; }
+.btn-gold { background: linear-gradient(180deg, #ffd54f, var(--gold)); color: #1e293b; box-shadow: 0 4px 0 var(--gold-dark); }
+.btn-blue { background: var(--blue-2); color: #fff; }
+.btn-soft { background: var(--soft); color: var(--text); }
+.tabs-2 { display: grid; grid-template-columns: 1fr 1fr; background: var(--soft); border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 12px; }
+.tab-2 { border: 0; background: transparent; padding: 9px; border-radius: 9px; font-weight: 800; font-size: 13px; cursor: pointer; color: var(--muted); }
+.tab-2.active { background: var(--blue-2); color: #fff; }
 .field { margin-bottom: 10px; }
-.field label {
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  margin-bottom: 4px;
-  color: #1e293b;
-}
-.field input {
-  width: 100%;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 10px 12px;
-  font-size: 14px;
-  outline: none;
-}
-.field input:focus { border-color: var(--blue-2); }
+.field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #1e293b; }
+.field input { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 12px; font-size: 14px; outline: none; }
 .hint { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
-.wallet-banner {
-  background: linear-gradient(135deg, #1976d2, #0d47a1);
-  color: #fff;
-  border-radius: 20px;
-  padding: 15px;
-  margin-bottom: 12px;
-  box-shadow: 0 8px 20px rgba(13, 71, 161, 0.25);
-}
-.wallet-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-}
-.bal-box {
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
-  padding: 9px 12px;
-  text-align: right;
-}
+.wallet-banner { background: linear-gradient(135deg, #1976d2, #0d47a1); color: #fff; border-radius: 20px; padding: 15px; margin-bottom: 12px; box-shadow: 0 8px 20px rgba(13, 71, 161, 0.25); }
+.wallet-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.bal-box { background: rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 9px 12px; text-align: right; }
 .bal-val { font-size: 20px; font-weight: 900; }
-.wallet-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 12px;
-  font-size: 12px;
-}
-.mini-gold {
-  background: var(--gold);
-  color: #0f172a;
-  border: 0;
-  border-radius: 10px;
-  padding: 8px 12px;
-  font-weight: 800;
-  font-size: 12px;
-  cursor: pointer;
-}
-.mode-card {
-  border-radius: 18px;
-  padding: 14px;
-  color: #fff;
-  margin-bottom: 10px;
-  cursor: pointer;
-}
+.wallet-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 12px; }
+.mini-gold { background: var(--gold); color: #0f172a; border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 800; font-size: 12px; cursor: pointer; }
+.mode-card { border-radius: 18px; padding: 14px; color: #fff; margin-bottom: 10px; cursor: pointer; transition: transform .1s ease; }
+.mode-card:active { transform: scale(0.98); }
 .mode-purple { background: linear-gradient(135deg, #7e57c2, #512da8); }
 .mode-red { background: linear-gradient(135deg, #e53935, #b71c1c); }
 .mode-gold { background: linear-gradient(135deg, #ffca28, #f57f17); color: #1e293b; }
 .mode-title { font-size: 16px; font-weight: 900; }
 .mode-sub { font-size: 12px; opacity: 0.92; margin-top: 3px; }
-.lb-row {
+.lb-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border-radius: 12px; background: var(--soft); margin-bottom: 7px; font-size: 13px; font-weight: 700; }
+.pts { color: var(--blue); font-weight: 900; }
+.bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding: 8px 6px 12px; z-index: 20; }
+.nav-btn { border: 0; background: transparent; color: var(--muted); font-size: 11px; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+.nav-btn.active { color: var(--blue); }
+.modal-bg { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 40; }
+.modal-bg.open { display: flex; }
+.hidden { display: none !important; }
+.log-box { background: var(--soft); border-radius: 12px; padding: 10px; font-size: 12px; margin-top: 10px; line-height: 1.45; }
+
+/* JEU RUNNER 3 VOIES */
+.runner-wrap {
+  background: #0f172a;
+  border-radius: 20px;
+  padding: 12px;
+  color: #fff;
+  margin-bottom: 12px;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.35);
+}
+.hud {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 9px 10px;
-  border-radius: 12px;
-  background: var(--soft);
-  margin-bottom: 7px;
-  font-size: 13px;
-  font-weight: 700;
-}
-.pts { color: var(--blue); font-weight: 900; }
-.bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: #ffffff;
-  border-top: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: space-around;
-  padding: 8px 6px 12px;
-  z-index: 20;
-}
-.nav-btn {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
+  margin-bottom: 8px;
+  font-size: 12px;
   font-weight: 800;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
+}
+.hud-pill {
+  background: rgba(255, 255, 255, 0.12);
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+canvas#gameCanvas {
+  width: 100%;
+  height: 340px;
+  display: block;
+  border-radius: 14px;
+  background: #1e293b;
+  touch-action: none;
+}
+.controls-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ctrl-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  padding: 12px 6px;
+  font-size: 14px;
+  font-weight: 900;
   cursor: pointer;
 }
-.nav-btn.active { color: var(--blue); }
-.modal-bg {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.55);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 40;
-}
-.modal-bg.open { display: flex; }
-.hidden { display: none; }
-.log-box {
-  background: var(--soft);
-  border-radius: 12px;
-  padding: 10px;
-  font-size: 12px;
-  margin-top: 10px;
-  line-height: 1.45;
-}
+.ctrl-btn:active { background: rgba(59, 130, 246, 0.45); }
 </style>
 </head>
 <body>
@@ -288,7 +133,7 @@ body {
     <div class="reserve-pill" id="houseBadge">Réserve: 10 000 HTG</div>
   </div>
 
-  <!-- ÉCRAN AUTH / ACCUEIL -->
+  <!-- ÉCRAN AUTH -->
   <div id="view-auth">
     <div class="card hero">
       <div class="logo">Rush<span>Arcade</span></div>
@@ -302,7 +147,6 @@ body {
         <button class="tab-2 active" id="tabLogin">Konekte</button>
         <button class="tab-2" id="tabSignup">Kreye kont</button>
       </div>
-
       <div id="signupFields" class="hidden">
         <div class="field">
           <label>Prenon / Non</label>
@@ -314,10 +158,9 @@ body {
           <input type="text" id="inpRef" placeholder="Ex: B2K100">
         </div>
       </div>
-
       <div class="field">
-        <label>P果do oswa Imèl</label>
-        <input type="text" id="inpUser" placeholder="b2k_player">
+        <label>Psedo oswa Imèl</label>
+        <input type="text" id="inpUser" placeholder="b2k">
       </div>
       <div class="field">
         <label>Modpas</label>
@@ -347,25 +190,41 @@ body {
       </div>
     </div>
 
-    <div class="card">
-      <div style="font-weight:900;font-size:15px;margin-bottom:8px">Chwazi mòd ou</div>
+    <!-- ARÈNE DE COURSE 3 VOIES -->
+    <div class="runner-wrap hidden" id="runnerArena">
+      <div class="hud">
+        <div class="hud-pill" id="hudMode">🎯 Defi</div>
+        <div class="hud-pill" id="hudMeters">0 m</div>
+        <div class="hud-pill" style="color:#4ade80" id="hudGain">+0 HTG</div>
+      </div>
+      <canvas id="gameCanvas" width="360" height="340"></canvas>
+      <div class="controls-row">
+        <button class="ctrl-btn" id="btnLeft">⬅️ Goch</button>
+        <button class="ctrl-btn" id="btnJump">⬆️ Sote</button>
+        <button class="ctrl-btn" id="btnRight">Dwat ➡️</button>
+      </div>
+      <button class="btn btn-gold" style="margin-top:10px" id="btnCashout">💰 Sispann & Pran kòb la</button>
+    </div>
 
-      <div class="mode-card mode-purple" onclick="playRound('Defi', 100, 1.5)">
-        <div class="mode-title">🎯 Defi (Mise 100 HTG)</div>
-        <div class="mode-sub">Rive nan liy lan = +50 % sou mise ou</div>
+    <div class="card" id="modesCard">
+      <div style="font-weight:900;font-size:15px;margin-bottom:8px">Chwazi mòd kous ou</div>
+
+      <div class="mode-card mode-purple" onclick="startRunner('Defi', 100, 0.25, 150)">
+        <div class="mode-title">🎯 Defi — Mise 100 HTG</div>
+        <div class="mode-sub">Chak mèt fè w monte kòb · Objektif 600 m (+50 %)</div>
       </div>
 
-      <div class="mode-card mode-red" onclick="playRound('1 kont 1', 100, 1.8)">
-        <div class="mode-title">⚡ 1 kont 1 (Mise 100 HTG)</div>
-        <div class="mode-sub">Genyen +80 % mise lòt la</div>
+      <div class="mode-card mode-red" onclick="startRunner('1 kont 1', 100, 0.30, 180)">
+        <div class="mode-title">⚡ 1 kont 1 — Mise 100 HTG</div>
+        <div class="mode-sub">Bat advèsè a nan distans pou pran +80 %</div>
       </div>
 
-      <div class="mode-card mode-gold" onclick="playRound('Chanpyona jodi a', 50, 1.6)">
+      <div class="mode-card mode-gold" onclick="startRunner('Chanpyona jodi a', 50, 0.20, 90)">
         <div class="mode-title">👑 Chanpyona jodi a — 50 HTG / jou</div>
-        <div class="mode-sub">Bat rekò jounen an epi pran pwen</div>
+        <div class="mode-sub">Kouri pi lwen posib pou monte nan klasman an</div>
       </div>
 
-      <div class="log-box" id="gameLog">Prè pou yon pati. (Note : jwèt aza gen risk pèt).</div>
+      <div class="log-box" id="gameLog">Glise agoch / adwat oswa itilize bouton yo pou evite obstak yo.</div>
     </div>
   </div>
 
@@ -385,7 +244,7 @@ body {
       <div class="log-box">
         <div>💰 Pòtfèy : <strong id="profBal">500 HTG</strong></div>
         <div>🏦 Rezèv sistèm nan : <strong id="profHouse">10 000 HTG</strong></div>
-        <div>🎁 Parenaj : envite zanmi w ak kòd ou</div>
+        <div>🏃🏾‍♂️ Pi bon distans : <strong id="profBest">0 m</strong></div>
       </div>
       <button class="btn btn-soft" style="margin-top:10px" id="btnLogout">Dekonekte</button>
     </div>
@@ -408,7 +267,7 @@ body {
   </div>
 </div>
 
-<nav class="bottom-nav" id="bottomNav">
+<nav class="bottom-nav hidden" id="bottomNav">
   <button class="nav-btn active" data-tab="play">🎮<span>Jwèt</span></button>
   <button class="nav-btn" data-tab="lb">🏆<span>Klasman</span></button>
   <button class="nav-btn" data-tab="profile">👤<span>Pwofil</span></button>
@@ -422,6 +281,7 @@ const state = {
   balance: 500,
   withdrawable: 0,
   points: 1200,
+  bestMeters: 0,
   houseReserve: 10000,
   leaderboard: [
     { name: "Kiny", league: "Dyaman", pts: 615091 },
@@ -441,6 +301,7 @@ function refreshUI() {
   $("profName").textContent = state.user;
   $("balDisplay").textContent = `${state.balance.toLocaleString("fr-FR")} HTG`;
   $("profBal").textContent = `${state.balance.toLocaleString("fr-FR")} HTG`;
+  $("profBest").textContent = `${state.bestMeters} m`;
   $("winBalDisplay").textContent = `Kòb ou genyen pou retire : ${state.withdrawable.toLocaleString("fr-FR")} HTG`;
 
   $("view-auth").classList.toggle("hidden", state.loggedIn);
@@ -472,33 +333,199 @@ function switchTab(tab) {
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
 }
 
-function playRound(modeName, stake, payoutMult) {
+/* ───────── MOTEUR RUNNER 3 VOIES ───────── */
+const canvas = $("gameCanvas");
+const ctx = canvas.getContext("2d");
+let runGame = null;
+
+function startRunner(modeName, stake, ratePerMeter, maxWinCap) {
   if (state.balance < stake) {
     $("gameLog").textContent = `⚠️ Balans ou pa ase (${state.balance} HTG). Klike sou "Rechaje".`;
     return;
   }
   state.balance -= stake;
   state.houseReserve += stake;
+  refreshUI();
 
-  const won = Math.random() < 0.45;
-  if (won) {
-    const payout = Math.round(stake * payoutMult);
-    if (state.houseReserve >= payout) {
+  $("modesCard").classList.add("hidden");
+  $("runnerArena").classList.remove("hidden");
+  $("hudMode").textContent = modeName;
+
+  runGame = {
+    active: true,
+    modeName,
+    stake,
+    ratePerMeter,
+    maxWinCap,
+    lane: 1, // 0 = gauche, 1 = milieu, 2 = droite
+    jumpTimer: 0,
+    meters: 0,
+    earned: 0,
+    speed: 4.4,
+    obstacles: [],
+    coins: [],
+    spawnTick: 0,
+    roadOffset: 0
+  };
+  requestAnimationFrame(loopRunner);
+}
+
+function moveLane(dir) {
+  if (!runGame || !runGame.active) return;
+  runGame.lane = Math.max(0, Math.min(2, runGame.lane + dir));
+}
+
+function jumpRunner() {
+  if (!runGame || !runGame.active) return;
+  if (runGame.jumpTimer <= 0) runGame.jumpTimer = 26;
+}
+
+function finishRunner(crashed) {
+  if (!runGame || !runGame.active) return;
+  runGame.active = false;
+  const g = runGame;
+  const metersFinal = Math.floor(g.meters);
+  if (metersFinal > state.bestMeters) state.bestMeters = metersFinal;
+
+  $("runnerArena").classList.add("hidden");
+  $("modesCard").classList.remove("hidden");
+
+  if (crashed) {
+    state.points += Math.floor(metersFinal / 2);
+    $("gameLog").textContent = `💥 Ou frape yon obstak a ${metersFinal} m ! Mise ${g.stake} HTG pèdi (+${Math.floor(metersFinal / 2)} pwen).`;
+  } else {
+    const payout = Math.min(g.maxWinCap, Math.floor(g.earned));
+    if (state.houseReserve >= payout && payout > 0) {
       state.houseReserve -= payout;
       state.balance += payout;
-      state.withdrawable += Math.max(0, payout - stake);
-      state.points += 250;
-      $("gameLog").textContent = `✅ Ou genyen nan ${modeName} ! +${payout} HTG | +250 pwen.`;
+      state.withdrawable += Math.max(0, payout - g.stake);
+      state.points += metersFinal;
+      $("gameLog").textContent = `💰 Bravo ! Ou sispann a ${metersFinal} m epi ou pran ${payout} HTG (+${metersFinal} pwen).`;
     } else {
-      state.balance += stake;
-      $("gameLog").textContent = `⚠️ Rezèv sistèm nan limit pou kounye a, mise a retounen (${stake} HTG).`;
+      state.balance += g.stake;
+      $("gameLog").textContent = `⚠️ Kous fini a ${metersFinal} m (mise ${g.stake} HTG retounen).`;
     }
-  } else {
-    state.points += 30;
-    $("gameLog").textContent = `❌ Ou pèdi ${stake} HTG nan ${modeName}. +30 pwen patisipasyon.`;
   }
   refreshUI();
 }
+
+function loopRunner() {
+  if (!runGame || !runGame.active) return;
+  const g = runGame;
+  const W = canvas.width;
+  const H = canvas.height;
+  const laneW = W / 3;
+
+  g.meters += g.speed * 0.22;
+  g.speed = Math.min(9.5, 4.4 + g.meters * 0.004);
+  g.earned = Math.min(g.maxWinCap, g.meters * g.ratePerMeter);
+  if (g.jumpTimer > 0) g.jumpTimer--;
+
+  $("hudMeters").textContent = `${Math.floor(g.meters)} m`;
+  $("hudGain").textContent = `+${Math.floor(g.earned)} HTG`;
+
+  g.spawnTick++;
+  if (g.spawnTick % Math.max(26, Math.floor(54 - g.speed * 2.5)) === 0) {
+    const obsLane = Math.floor(Math.random() * 3);
+    const lowBarrier = Math.random() < 0.45;
+    g.obstacles.push({ lane: obsLane, y: -40, low: lowBarrier });
+    const coinLane = (obsLane + 1 + Math.floor(Math.random() * 2)) % 3;
+    g.coins.push({ lane: coinLane, y: -40 });
+  }
+
+  // Fond route
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(0, 0, W, H);
+
+  // Bandes des 3 voies
+  g.roadOffset = (g.roadOffset + g.speed * 2.4) % 40;
+  ctx.strokeStyle = "rgba(255,255,255,0.22)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([20, 20]);
+  ctx.lineDashOffset = -g.roadOffset;
+  for (let i = 1; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(laneW * i, 0);
+    ctx.lineTo(laneW * i, H);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Pièces HTG
+  for (let i = g.coins.length - 1; i >= 0; i--) {
+    const c = g.coins[i];
+    c.y += g.speed * 2.2;
+    const cx = c.lane * laneW + laneW / 2;
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(cx, c.y, 11, 0, Math.PI * 2);
+    ctx.fill();
+    if (c.lane === g.lane && Math.abs(c.y - (H - 55)) < 26) {
+      g.earned = Math.min(g.maxWinCap, g.earned + 5);
+      g.coins.splice(i, 1);
+      continue;
+    }
+    if (c.y > H + 30) g.coins.splice(i, 1);
+  }
+
+  // Obstacles
+  const playerY = H - 55;
+  for (let i = g.obstacles.length - 1; i >= 0; i--) {
+    const o = g.obstacles[i];
+    o.y += g.speed * 2.2;
+    const ox = o.lane * laneW + 14;
+    const ow = laneW - 28;
+    const oh = o.low ? 24 : 44;
+
+    ctx.fillStyle = o.low ? "#f97316" : "#ef4444";
+    ctx.fillRect(ox, o.y, ow, oh);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillText(o.low ? "SOTE" : "BUS", ox + ow / 2 - 14, o.y + oh / 2 + 4);
+
+    if (o.lane === g.lane && Math.abs((o.y + oh / 2) - playerY) < 26) {
+      if (!(o.low && g.jumpTimer > 0)) {
+        finishRunner(true);
+        return;
+      }
+    }
+    if (o.y > H + 50) g.obstacles.splice(i, 1);
+  }
+
+  // Coureur
+  const px = g.lane * laneW + laneW / 2;
+  const jumpScale = g.jumpTimer > 0 ? 1.28 : 1.0;
+  ctx.fillStyle = g.jumpTimer > 0 ? "#38bdf8" : "#22c55e";
+  ctx.beginPath();
+  ctx.arc(px, playerY, 18 * jumpScale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 11px sans-serif";
+  ctx.fillText("B2K", px - 11, playerY + 4);
+
+  requestAnimationFrame(loopRunner);
+}
+
+// Contrôles tactiles swipe + boutons
+let touchStartX = 0, touchStartY = 0;
+canvas.addEventListener("touchstart", e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+}, { passive: true });
+canvas.addEventListener("touchend", e => {
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 22) {
+    moveLane(dx > 0 ? 1 : -1);
+  } else if (dy < -22) {
+    jumpRunner();
+  }
+}, { passive: true });
+
+$("btnLeft").onclick = () => moveLane(-1);
+$("btnRight").onclick = () => moveLane(1);
+$("btnJump").onclick = () => jumpRunner();
+$("btnCashout").onclick = () => finishRunner(false);
 
 document.querySelectorAll(".lang-btn").forEach(btn => {
   btn.onclick = () => {
