@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="kr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>RushArcade HTG — Prototype</title>
+<style>
+:root {
+  --bg: #d9ecff;
+  --sky: linear-gradient(180deg, #64b5f6 0%, #bbdefb 42%, #e8f3ff 100%);
+  --card: #ffffff;
+  --soft: #eef5fc;
+  --blue: #1565c0;
+  --blue-2: #1e88e5;
+  --gold: #fbc02d;
+  --gold-dark: #c79100;
+  --purple: #673ab7;
+  --red: #c62828;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #dbeafe;
+  --ok: #16a34a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+body {
+  background: var(--sky);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: 84px;
+}
+.app {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 12px 14px 24px;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.lang-switch {
+  display: flex;
+  background: rgba(15, 23, 42, 0.85);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.lang-btn {
+  border: 0;
+  background: transparent;
+  color: #e2e8f0;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.lang-btn.active {
+  background: #ffffff;
+  color: var(--text);
+}
+.reserve-pill {
+  background: rgba(15, 23, 42, 0.82);
+  color: #fde047;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 7px 11px;
+  border-radius: 999px;
+}
+.card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 15px;
+  box-shadow: 0 8px 22px rgba(21, 101, 192, 0.12);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.hero {
+  text-align: center;
+  padding: 18px 14px;
+}
+.logo {
+  font-size: 30px;
+  font-weight: 900;
+  color: var(--blue);
+  letter-spacing: -0.5px;
+}
+.logo span { color: var(--gold-dark); }
+.tagline {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  margin: 6px 0 14px;
+}
+.mascot {
+  width: 110px;
+  height: 110px;
+  margin: 0 auto 14px;
+  border-radius: 28px;
+  background: linear-gradient(135deg, #1e88e5, #0d47a1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  box-shadow: 0 10px 20px rgba(13, 71, 161, 0.28);
+}
+.btn {
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-gold {
+  background: linear-gradient(180deg, #ffd54f, var(--gold));
+  color: #1e293b;
+  box-shadow: 0 4px 0 var(--gold-dark);
+}
+.btn-blue {
+  background: var(--blue-2);
+  color: #fff;
+}
+.btn-soft {
+  background: var(--soft);
+  color: var(--text);
+}
+.tabs-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.tab-2 {
+  border: 0;
+  background: transparent;
+  padding: 9px;
+  border-radius: 9px;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.tab-2.active {
+  background: var(--blue-2);
+  color: #fff;
+}
+.field { margin-bottom: 10px; }
+.field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: #1e293b;
+}
+.field input {
+  width: 100%;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+}
+.field input:focus { border-color: var(--blue-2); }
+.hint { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+.wallet-banner {
+  background: linear-gradient(135deg, #1976d2, #0d47a1);
+  color: #fff;
+  border-radius: 20px;
+  padding: 15px;
+  margin-bottom: 12px;
+  box-shadow: 0 8px 20px rgba(13, 71, 161, 0.25);
+}
+.wallet-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.bal-box {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 9px 12px;
+  text-align: right;
+}
+.bal-val { font-size: 20px; font-weight: 900; }
+.wallet-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 12px;
+}
+.mini-gold {
+  background: var(--gold);
+  color: #0f172a;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mode-card {
+  border-radius: 18px;
+  padding: 14px;
+  color: #fff;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+.mode-purple { background: linear-gradient(135deg, #7e57c2, #512da8); }
+.mode-red { background: linear-gradient(135deg, #e53935, #b71c1c); }
+.mode-gold { background: linear-gradient(135deg, #ffca28, #f57f17); color: #1e293b; }
+.mode-title { font-size: 16px; font-weight: 900; }
+.mode-sub { font-size: 12px; opacity: 0.92; margin-top: 3px; }
+.lb-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--soft);
+  margin-bottom: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pts { color: var(--blue); font-weight: 900; }
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-around;
+  padding: 8px 6px 12px;
+  z-index: 20;
+}
+.nav-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.nav-btn.active { color: var(--blue); }
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 40;
+}
+.modal-bg.open { display: flex; }
+.hidden { display: none; }
+.log-box {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 12px;
+  margin-top: 10px;
+  line-height: 1.45;
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="lang-switch">
+      <button class="lang-btn active" data-lang="kr">KR</button>
+      <button class="lang-btn" data-lang="fr">FR</button>
+      <button class="lang-btn" data-lang="en">EN</button>
+    </div>
+    <div class="reserve-pill" id="houseBadge">Réserve: 10 000 HTG</div>
+  </div>
+
+  <!-- ÉCRAN AUTH / ACCUEIL -->
+  <div id="view-auth">
+    <div class="card hero">
+      <div class="logo">Rush<span>Arcade</span></div>
+      <div class="tagline" id="tagline">Kouri vit. Bat rekò. Genyen kòb.</div>
+      <div class="mascot">🏃🏾‍♂️</div>
+      <button class="btn btn-gold" id="btnStartAuth">🔑 Konekte / Kreye kont</button>
+    </div>
+
+    <div class="card hidden" id="authBox">
+      <div class="tabs-2">
+        <button class="tab-2 active" id="tabLogin">Konekte</button>
+        <button class="tab-2" id="tabSignup">Kreye kont</button>
+      </div>
+
+      <div id="signupFields" class="hidden">
+        <div class="field">
+          <label>Prenon / Non</label>
+          <input type="text" id="inpName" placeholder="Ex: Ruben Chrispin">
+          <div class="hint">Menm jan ak sou kont MonCash oswa NatCash ou : se yo ki sèvi pou retrè ou yo.</div>
+        </div>
+        <div class="field">
+          <label>Kòd parenaj (si ou genyen)</label>
+          <input type="text" id="inpRef" placeholder="Ex: B2K100">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>P果do oswa Imèl</label>
+        <input type="text" id="inpUser" placeholder="b2k_player">
+      </div>
+      <div class="field">
+        <label>Modpas</label>
+        <input type="password" id="inpPass" placeholder="••••••••">
+      </div>
+      <button class="btn btn-gold" id="btnSubmitAuth">Antre nan jwèt la</button>
+    </div>
+  </div>
+
+  <!-- VUE JOUER -->
+  <div id="view-play" class="hidden">
+    <div class="wallet-banner">
+      <div class="wallet-top">
+        <div>
+          <div style="font-size:12px;opacity:.85">Byenvini,</div>
+          <div style="font-size:18px;font-weight:900" id="playerName">b2k</div>
+          <div style="font-size:12px;opacity:.9" id="playerLeague">Nivo 1 · Lig Bwonz</div>
+        </div>
+        <div class="bal-box">
+          <div style="font-size:11px;opacity:.85">Kòb ou ka jwe</div>
+          <div class="bal-val" id="balDisplay">500 HTG</div>
+        </div>
+      </div>
+      <div class="wallet-foot">
+        <span id="winBalDisplay">Kòb ou genyen pou retire : 0 HTG</span>
+        <button class="mini-gold" id="btnOpenWallet">Rechaje / Retire →</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:900;font-size:15px;margin-bottom:8px">Chwazi mòd ou</div>
+
+      <div class="mode-card mode-purple" onclick="playRound('Defi', 100, 1.5)">
+        <div class="mode-title">🎯 Defi (Mise 100 HTG)</div>
+        <div class="mode-sub">Rive nan liy lan = +50 % sou mise ou</div>
+      </div>
+
+      <div class="mode-card mode-red" onclick="playRound('1 kont 1', 100, 1.8)">
+        <div class="mode-title">⚡ 1 kont 1 (Mise 100 HTG)</div>
+        <div class="mode-sub">Genyen +80 % mise lòt la</div>
+      </div>
+
+      <div class="mode-card mode-gold" onclick="playRound('Chanpyona jodi a', 50, 1.6)">
+        <div class="mode-title">👑 Chanpyona jodi a — 50 HTG / jou</div>
+        <div class="mode-sub">Bat rekò jounen an epi pran pwen</div>
+      </div>
+
+      <div class="log-box" id="gameLog">Prè pou yon pati. (Note : jwèt aza gen risk pèt).</div>
+    </div>
+  </div>
+
+  <!-- VUE CLASSEMENT -->
+  <div id="view-lb" class="hidden">
+    <div class="card">
+      <div style="font-weight:900;font-size:16px;margin-bottom:10px">🏆 Klasman</div>
+      <div id="lbList"></div>
+    </div>
+  </div>
+
+  <!-- VUE PROFIL -->
+  <div id="view-profile" class="hidden">
+    <div class="card">
+      <div style="font-weight:900;font-size:17px" id="profName">b2k</div>
+      <div class="hint" id="profLeague">Lig Bwonz · Nivo 1</div>
+      <div class="log-box">
+        <div>💰 Pòtfèy : <strong id="profBal">500 HTG</strong></div>
+        <div>🏦 Rezèv sistèm nan : <strong id="profHouse">10 000 HTG</strong></div>
+        <div>🎁 Parenaj : envite zanmi w ak kòd ou</div>
+      </div>
+      <button class="btn btn-soft" style="margin-top:10px" id="btnLogout">Dekonekte</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL RECHARGE / RETRAIT -->
+<div class="modal-bg" id="walletModal">
+  <div class="card" style="width:100%;max-width:380px;margin:0">
+    <div style="font-weight:900;font-size:16px;margin-bottom:8px">💰 Pòtfèy HTG (MonCash / NatCash)</div>
+    <div class="field">
+      <label>Montan (HTG)</label>
+      <input type="number" id="txAmount" value="200" min="10" step="10">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="btn btn-blue" id="btnDeposit">Rechaje (+)</button>
+      <button class="btn btn-gold" id="btnWithdraw">Retire (-)</button>
+    </div>
+    <button class="btn btn-soft" style="margin-top:8px" id="btnCloseModal">Fèmen</button>
+  </div>
+</div>
+
+<nav class="bottom-nav" id="bottomNav">
+  <button class="nav-btn active" data-tab="play">🎮<span>Jwèt</span></button>
+  <button class="nav-btn" data-tab="lb">🏆<span>Klasman</span></button>
+  <button class="nav-btn" data-tab="profile">👤<span>Pwofil</span></button>
+</nav>
+
+<script>
+const state = {
+  lang: "kr",
+  loggedIn: false,
+  user: "b2k",
+  balance: 500,
+  withdrawable: 0,
+  points: 1200,
+  houseReserve: 10000,
+  leaderboard: [
+    { name: "Kiny", league: "Dyaman", pts: 615091 },
+    { name: "Jada", league: "Lò", pts: 600149 },
+    { name: "1Dave23", league: "Lò", pts: 367637 },
+    { name: "Oliver12", league: "Dyaman", pts: 344843 },
+    { name: "b2k", league: "Bwonz", pts: 1200 }
+  ]
+};
+
+const $ = id => document.getElementById(id);
+
+function refreshUI() {
+  $("houseBadge").textContent = `Réserve: ${state.houseReserve.toLocaleString("fr-FR")} HTG`;
+  $("profHouse").textContent = `${state.houseReserve.toLocaleString("fr-FR")} HTG`;
+  $("playerName").textContent = state.user;
+  $("profName").textContent = state.user;
+  $("balDisplay").textContent = `${state.balance.toLocaleString("fr-FR")} HTG`;
+  $("profBal").textContent = `${state.balance.toLocaleString("fr-FR")} HTG`;
+  $("winBalDisplay").textContent = `Kòb ou genyen pou retire : ${state.withdrawable.toLocaleString("fr-FR")} HTG`;
+
+  $("view-auth").classList.toggle("hidden", state.loggedIn);
+  $("bottomNav").classList.toggle("hidden", !state.loggedIn);
+  if (!state.loggedIn) {
+    $("view-play").classList.add("hidden");
+    $("view-lb").classList.add("hidden");
+    $("view-profile").classList.add("hidden");
+  }
+  renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  const me = state.leaderboard.find(x => x.name === state.user);
+  if (me) me.pts = state.points;
+  const sorted = [...state.leaderboard].sort((a, b) => b.pts - a.pts);
+  $("lbList").innerHTML = sorted.map((p, i) => `
+    <div class="lb-row">
+      <span>#${i + 1} ${p.name} <small style="color:#64748b">(${p.league})</small></span>
+      <span class="pts">${p.pts.toLocaleString("fr-FR")} pwen</span>
+    </div>
+  `).join("");
+}
+
+function switchTab(tab) {
+  $("view-play").classList.toggle("hidden", tab !== "play");
+  $("view-lb").classList.toggle("hidden", tab !== "lb");
+  $("view-profile").classList.toggle("hidden", tab !== "profile");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+}
+
+function playRound(modeName, stake, payoutMult) {
+  if (state.balance < stake) {
+    $("gameLog").textContent = `⚠️ Balans ou pa ase (${state.balance} HTG). Klike sou "Rechaje".`;
+    return;
+  }
+  state.balance -= stake;
+  state.houseReserve += stake;
+
+  const won = Math.random() < 0.45;
+  if (won) {
+    const payout = Math.round(stake * payoutMult);
+    if (state.houseReserve >= payout) {
+      state.houseReserve -= payout;
+      state.balance += payout;
+      state.withdrawable += Math.max(0, payout - stake);
+      state.points += 250;
+      $("gameLog").textContent = `✅ Ou genyen nan ${modeName} ! +${payout} HTG | +250 pwen.`;
+    } else {
+      state.balance += stake;
+      $("gameLog").textContent = `⚠️ Rezèv sistèm nan limit pou kounye a, mise a retounen (${stake} HTG).`;
+    }
+  } else {
+    state.points += 30;
+    $("gameLog").textContent = `❌ Ou pèdi ${stake} HTG nan ${modeName}. +30 pwen patisipasyon.`;
+  }
+  refreshUI();
+}
+
+document.querySelectorAll(".lang-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".lang-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.lang = btn.dataset.lang;
+    if (state.lang === "fr") $("tagline").textContent = "Cours vite. Bats des records. Gagne.";
+    else if (state.lang === "en") $("tagline").textContent = "Run fast. Beat records. Win.";
+    else $("tagline").textContent = "Kouri vit. Bat rekò. Genyen kòb.";
+  };
+});
+
+$("btnStartAuth").onclick = () => $("authBox").classList.toggle("hidden");
+$("tabLogin").onclick = () => {
+  $("tabLogin").classList.add("active");
+  $("tabSignup").classList.remove("active");
+  $("signupFields").classList.add("hidden");
+};
+$("tabSignup").onclick = () => {
+  $("tabSignup").classList.add("active");
+  $("tabLogin").classList.remove("active");
+  $("signupFields").classList.remove("hidden");
+};
+$("btnSubmitAuth").onclick = () => {
+  const pseudo = $("inpUser").value.trim() || $("inpName").value.trim() || "b2k";
+  state.user = pseudo;
+  state.loggedIn = true;
+  refreshUI();
+  switchTab("play");
+};
+$("btnLogout").onclick = () => { state.loggedIn = false; refreshUI(); };
+$("btnOpenWallet").onclick = () => $("walletModal").classList.add("open");
+$("btnCloseModal").onclick = () => $("walletModal").classList.remove("open");
+
+$("btnDeposit").onclick = () => {
+  const amt = Math.max(10, parseInt($("txAmount").value, 10) || 0);
+  state.balance += amt;
+  $("gameLog").textContent = `💳 Rechaje +${amt} HTG ajoute nan pòtfèy ou.`;
+  $("walletModal").classList.remove("open");
+  refreshUI();
+};
+
+$("btnWithdraw").onclick = () => {
+  const amt = Math.max(10, parseInt($("txAmount").value, 10) || 0);
+  if (amt > state.withdrawable) {
+    $("gameLog").textContent = `⚠️ Ou ka retire jiska ${state.withdrawable} HTG sèlman.`;
+    return;
+  }
+  state.withdrawable -= amt;
+  state.balance = Math.max(0, state.balance - amt);
+  $("gameLog").textContent = `🏦 Demann retrè ${amt} HTG anrejistre (MonCash / NatCash).`;
+  $("walletModal").classList.remove("open");
+  refreshUI();
+};
+
+document.querySelectorAll(".nav-btn").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+refreshUI();
+</script>
+</body>
+</html>
