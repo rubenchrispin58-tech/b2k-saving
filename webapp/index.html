@@ -19,6 +19,7 @@
       --emerald-border: #a7f3d0;
       --amber: #b45309;
       --amber-soft: #fffbeb;
+      --link: #2563eb;
       --radius: 14px;
       --shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
     }
@@ -71,6 +72,15 @@
       width: 100%; max-height: 190px; object-fit: cover; border-radius: 10px;
       border: 1px solid var(--border); margin-bottom: 10px;
     }
+    .blue-link {
+      color: var(--link);
+      font-weight: 600;
+      font-size: 13px;
+      text-decoration: underline;
+      word-break: break-all;
+      display: inline-block;
+      margin: 6px 0 10px;
+    }
     .wallet-hero {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 18px; box-shadow: var(--shadow);
@@ -87,15 +97,17 @@
     .progress-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
     .progress-track { height: 7px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
     .progress-fill { height: 100%; background: var(--emerald); border-radius: 999px; transition: width 0.3s ease; }
-    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .btn-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
-      padding: 11px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
-      border: 1px solid transparent; cursor: pointer; font-family: inherit;
+      padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      border: 1px solid transparent; cursor: pointer; font-family: inherit; text-decoration: none;
     }
     .btn:active { opacity: 0.85; }
     .btn-primary { background: var(--ink); color: #fff; }
     .btn-emerald { background: var(--emerald); color: #fff; }
+    .btn-blue { background: var(--link); color: #fff; }
     .btn-outline { background: var(--surface); border-color: var(--border); color: var(--ink); }
     .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
     .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
@@ -123,6 +135,7 @@
     .input:focus { outline: none; border-color: var(--ink); }
     .alert-box { padding: 11px 13px; border-radius: 10px; font-size: 12.5px; margin-bottom: 12px; border: 1px solid; }
     .alert-info { background: #f8fafc; border-color: var(--border); color: #334155; }
+    .alert-offer { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
     .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border); }
     .tx-item:last-child { border-bottom: none; }
     .tabbar {
@@ -148,7 +161,7 @@
     .toast {
       position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: var(--ink);
       color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
-      z-index: 80; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+      z-index: 80; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.18); max-width: 92vw; text-align: center;
     }
   </style>
 </head>
@@ -178,7 +191,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title" id="authHeading">Créer mon compte partenaire</h3>
-            <p class="card-sub">Connectez-vous avec votre numéro NatCash et votre mot de passe.</p>
+            <p class="card-sub">Votre nom de compte reste fixe après création et s'affiche sur vos opérations.</p>
           </div>
         </div>
         <div class="field" id="authNameWrap">
@@ -202,6 +215,8 @@
 
     <!-- 1. ACCUEIL -->
     <section id="view-home" class="view">
+      <div id="specialOfferBox" class="alert-box alert-offer" style="display:none;"></div>
+
       <div class="wallet-hero">
         <div class="wallet-row">
           <span class="wallet-caption" id="welcomeUser">SOLDE DISPONIBLE</span>
@@ -242,7 +257,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Missions avec capture photo & Quiz</h3>
-            <p class="card-sub">Abonnements YouTube, suivis et quiz : envoyez votre capture photo pour validation.</p>
+            <p class="card-sub">Abonnements YouTube, TikTok et quiz : ouvrez le lien puis envoyez votre capture.</p>
           </div>
           <span class="reward-pill">+5 à +50 HTG</span>
         </div>
@@ -252,12 +267,12 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">Packs Marchands & Commissions</h3>
-            <p class="card-sub">Activez un pack partenaire et terminez la mission associée pour débloquer le retrait.</p>
+            <h3 class="card-title">Packs Marchands VIP</h3>
+            <p class="card-sub">Pack 500 HTG → 800 HTG après validation de la commande/achat partenaire.</p>
           </div>
           <span class="status-pill">VIP</span>
         </div>
-        <button class="btn btn-outline" onclick="switchTab('plans')">Consulter les packs</button>
+        <button class="btn btn-outline" onclick="switchTab('plans')">Consulter les packs VIP</button>
       </div>
     </section>
 
@@ -282,9 +297,9 @@
 
     <!-- 3. PACKS VIP -->
     <section id="view-plans" class="view">
-      <div class="section-label">PROGRAMME PARTENAIRE E-COMMERCE</div>
+      <div class="section-label">PROGRAMME VIP & SIMULATION ACHAT</div>
       <div class="alert-box alert-info">
-        Fonctionnement : choisissez un pack, effectuez la mission demandée et soumettez la preuve. Le retrait reste verrouillé tant que la tâche du pack n'est pas terminée.
+        Après paiement d'un pack VIP (ex. 500 HTG → 800 HTG), le statut affiche <strong>VIP payé avec succès</strong> et vous invite à attendre quelques minutes pour la tâche d'achat/commande (ex. montre Rolex à ajouter/valider) avant vérification et versement.
       </div>
       <div id="plansList"></div>
     </section>
@@ -296,7 +311,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Déposer via NatCash</h3>
-            <p class="card-sub">Numéro NatCash officiel : <strong>+509 4352-8461</strong> · Transcode (12 chiffres) + photo requis.</p>
+            <p class="card-sub">Numéro NatCash officiel : <strong>+509 4352-8461</strong> · Transcode (12 chiffres) + photo (Caméra ou Galerie).</p>
           </div>
           <span class="natcash-badge">NatCash</span>
         </div>
@@ -307,7 +322,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Retirer vers NatCash</h3>
-            <p class="card-sub">Minimum : 500 HTG · Nom du titulaire & numéro requis · Délai estimé : ~2 heures.</p>
+            <p class="card-sub">Minimum : 500 HTG · Titulaire & numéro requis · Délai estimé : ~2 heures.</p>
           </div>
           <span class="status-pill">Min. 500 HTG</span>
         </div>
@@ -322,16 +337,31 @@
 
     <!-- 5. PROFIL -->
     <section id="view-profile" class="view">
-      <div class="section-label">COMPTE PARTENAIRE</div>
+      <div class="section-label">COMPTE PARTENAIRE (NOM VERROUILLÉ)</div>
       <div class="card">
         <div class="card-header">
           <div>
             <h3 class="card-title" id="profDisplayName">-</h3>
             <p class="card-sub" id="profDisplayPhone">-</p>
+            <p class="card-sub" style="font-size:11.5px;margin-top:6px;">Le nom du compte ne peut pas être modifié directement.</p>
           </div>
-          <span class="reward-pill">Actif</span>
+          <span class="reward-pill">Vérifié</span>
         </div>
         <button class="btn btn-outline" onclick="logoutUser()">Se déconnecter</button>
+      </div>
+
+      <div class="section-label">CONTACTER L'ADMINISTRATEUR</div>
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:4px;">Support direct B2K Pay</h3>
+        <p class="card-sub" style="margin-bottom:10px;">Besoin d'aide pour un dépôt, un retrait (~2h) ou une offre spéciale :</p>
+        <div style="margin-bottom:8px;">
+          <div>Telegram : <a class="blue-link" href="https://t.me/b2k_ruben" target="_blank" rel="noopener noreferrer">https://t.me/b2k_ruben</a></div>
+          <div>WhatsApp : <a class="blue-link" href="https://wa.me/50943528461" target="_blank" rel="noopener noreferrer">+509 43528461 (WhatsApp)</a></div>
+        </div>
+        <div class="btn-grid">
+          <a class="btn btn-blue" href="https://t.me/b2k_ruben" target="_blank" rel="noopener noreferrer">Ouvrir Telegram</a>
+          <a class="btn btn-emerald" href="https://wa.me/50943528461" target="_blank" rel="noopener noreferrer">Ouvrir WhatsApp</a>
+        </div>
       </div>
     </section>
 
@@ -375,16 +405,38 @@
       quiz: { id: "q1", question: "", options: [], correctIndex: 2, reward: 15 },
       tasks: [],
       plans: [
-        { id: "p1", name: "Pack Starter Marchand", cost: 500, commission: 150, totalReturn: 650, task: "Valider 1 commande partenaire et soumettre la preuve." },
-        { id: "p2", name: "Pack Business Pro", cost: 1000, commission: 300, totalReturn: 1300, task: "Valider 2 commandes produits partenaires et soumettre les preuves." }
+        {
+          id: "p1",
+          name: "Pack VIP 500 HTG",
+          cost: 500,
+          commission: 300,
+          totalReturn: 800,
+          itemName: "Montre Rolex Partner",
+          task: "VIP payé avec succès — attendez quelques minutes pour recevoir la tâche d'achat/commande (ex. montre Rolex à vérifier)."
+        }
       ]
     };
+
+    function sanitizeUrl(raw) {
+      const s = (raw || "").trim();
+      if (!s) return "https://youtube.com";
+      if (/^https?:\/\//i.test(s)) return s;
+      return "https://" + s;
+    }
+
+    function copyText(txt) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast("Lien copié : " + txt));
+      } else {
+        showToast(txt);
+      }
+    }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.style.display = "block";
-      setTimeout(() => { el.style.display = "none"; }, 3600);
+      setTimeout(() => { el.style.display = "none"; }, 3800);
     }
 
     function toggleAuthMode() {
@@ -458,13 +510,21 @@
       document.getElementById("profDisplayName").textContent = u.name;
       document.getElementById("profDisplayPhone").textContent = "NatCash : " + u.phone;
 
+      const offerBox = document.getElementById("specialOfferBox");
+      if (u.specialOffer) {
+        offerBox.style.display = "block";
+        offerBox.textContent = "⭐ Offre spéciale pour vous : " + u.specialOffer;
+      } else {
+        offerBox.style.display = "none";
+      }
+
       const pct = Math.min(100, Math.round((u.balance / 500) * 100));
       document.getElementById("progressPct").textContent = pct + "%";
       document.getElementById("progressBar").style.width = pct + "%";
 
       const lockEl = document.getElementById("lockNotice");
       if (u.activeTaskLocked) {
-        lockEl.textContent = "⚠️ Retrait verrouillé : terminez votre tâche de pack en cours.";
+        lockEl.textContent = "⚠️ VIP payé avec succès — attendez quelques minutes pour recevoir la tâche et validation.";
         lockEl.style.color = "var(--amber)";
       } else if (u.balance < 500) {
         lockEl.textContent = `Il vous manque ${500 - u.balance} HTG pour atteindre le seuil de retrait (500 HTG).`;
@@ -486,38 +546,41 @@
         qOpts.appendChild(btn);
       });
 
-      document.getElementById("tasksList").innerHTML = STATE.tasks.map(t => `
-        <div class="card">
-          ${t.photo ? `<img src="${t.photo}" class="task-thumb" alt="Aperçu tâche" />` : ""}
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">${t.title}</h3>
-              <p class="card-sub">${t.desc}</p>
+      document.getElementById("tasksList").innerHTML = STATE.tasks.map(t => {
+        const safeUrl = sanitizeUrl(t.link);
+        return `
+          <div class="card">
+            ${t.photo ? `<img src="${t.photo}" class="task-thumb" alt="Aperçu tâche" />` : ""}
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">${t.title}</h3>
+                <p class="card-sub">${t.desc}</p>
+                <a class="blue-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeUrl}</a>
+              </div>
+              <span class="reward-pill">+${t.reward} HTG</span>
             </div>
-            <span class="reward-pill">+${t.reward} HTG</span>
+            <div class="btn-grid-3">
+              <a class="btn btn-blue" href="${safeUrl}" target="_blank" rel="noopener noreferrer">Ouvrir lien</a>
+              <button class="btn btn-outline" onclick="copyText('${safeUrl.replace(/'/g, "\\'")}')">Copier lien</button>
+              <button class="btn btn-primary" onclick="openProofModal('${t.id}')">Preuve photo</button>
+            </div>
           </div>
-          <div class="btn-grid">
-            <a href="${t.link}" target="_blank" style="text-decoration:none;">
-              <button class="btn btn-outline">Ouvrir le lien</button>
-            </a>
-            <button class="btn btn-primary" onclick="openProofModal('${t.id}')">Envoyer photo preuve</button>
-          </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
 
       document.getElementById("plansList").innerHTML = STATE.plans.map(p => `
         <div class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">${p.name}</h3>
+              <h3 class="card-title">${p.name} → ${p.totalReturn} HTG</h3>
               <p class="card-sub">${p.task}</p>
             </div>
             <span class="reward-pill">+${p.commission} HTG</span>
           </div>
           <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">
-            Engagement : <strong style="color:var(--ink);">${p.cost} HTG</strong> · Retour total après mission : <strong style="color:var(--emerald);">${p.totalReturn} HTG</strong>
+            Mise : <strong style="color:var(--ink);">${p.cost} HTG</strong> · Retour après validation : <strong style="color:var(--emerald);">${p.totalReturn} HTG</strong>
           </div>
-          <button class="btn btn-primary" onclick="activatePlan('${p.id}')">Activer ce pack (${p.cost} HTG)</button>
+          <button class="btn btn-primary" onclick="openVipBuyModal('${p.id}')">Payer ${p.cost} HTG & lancer l'achat (${p.itemName})</button>
         </div>
       `).join("");
 
@@ -538,6 +601,30 @@
           </div>
         `).join("");
       }
+    }
+
+    function bindPhotoChooser(inputId, fileObj) {
+      const inp = document.getElementById(inputId);
+      const dt = new DataTransfer();
+      dt.items.add(fileObj);
+      inp.files = dt.files;
+      document.getElementById(inputId + "Name").textContent = "Fichier choisi : " + fileObj.name;
+    }
+
+    function renderPhotoPickers(prefix) {
+      return `
+        <div class="field">
+          <label>Photo de preuve (Caméra ou Galerie)</label>
+          <input type="file" accept="image/*" capture="environment" id="${prefix}Cam" style="display:none;" onchange="if(this.files[0]) bindPhotoChooser('${prefix}Final', this.files[0])" />
+          <input type="file" accept="image/*" id="${prefix}Gal" style="display:none;" onchange="if(this.files[0]) bindPhotoChooser('${prefix}Final', this.files[0])" />
+          <input type="file" accept="image/*" id="${prefix}Final" style="display:none;" />
+          <div class="btn-grid" style="margin-top:4px;">
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('${prefix}Cam').click()">📷 Prendre une photo</button>
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('${prefix}Gal').click()">🖼️ Choisir dans galerie</button>
+          </div>
+          <div id="${prefix}FinalName" style="font-size:12px;color:var(--emerald);margin-top:6px;">Aucun fichier sélectionné</div>
+        </div>
+      `;
     }
 
     async function postAction(payload, fileObj = null) {
@@ -583,12 +670,9 @@
     function openProofModal(taskId) {
       const task = STATE.tasks.find(x => x.id === taskId);
       document.getElementById("modalContent").innerHTML = `
-        <h3 class="card-title" style="margin-bottom:4px;">Preuve de tâche (Photo)</h3>
+        <h3 class="card-title" style="margin-bottom:4px;">Preuve de tâche</h3>
         <p class="card-sub" style="margin-bottom:12px;">${task.title} (+${task.reward} HTG)</p>
-        <div class="field">
-          <label>Prendre ou choisir une photo de capture</label>
-          <input class="input" type="file" accept="image/*" capture="environment" id="taskPhotoInput" />
-        </div>
+        ${renderPhotoPickers("taskP")}
         <div class="field">
           <label>Pseudo / Note (optionnel)</label>
           <input class="input" id="proofNoteInput" placeholder="Ex: Abonné avec @monpseudo" />
@@ -599,10 +683,10 @@
     }
 
     async function submitTaskProof(taskId) {
-      const fileInput = document.getElementById("taskPhotoInput");
-      const fileObj = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      const fileInput = document.getElementById("taskPFinal");
+      const fileObj = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
       const proof = document.getElementById("proofNoteInput").value.trim() || "Capture photo jointe";
-      if (!fileObj) return showToast("Ajoutez ou prenez une photo de preuve.");
+      if (!fileObj) return showToast("Prenez une photo ou choisissez-en une dans la galerie.");
       const task = STATE.tasks.find(x => x.id === taskId);
       const data = await postAction({ type: "task", taskTitle: task.title, reward: task.reward, proof }, fileObj);
       if (data) {
@@ -611,10 +695,34 @@
       }
     }
 
-    async function activatePlan(planId) {
+    function openVipBuyModal(planId) {
       const p = STATE.plans.find(x => x.id === planId);
-      const data = await postAction({ type: "plan", planName: p.name, cost: p.cost, totalReturn: p.totalReturn });
-      if (data) showToast("Pack activé ! Terminez la tâche associée pour débloquer le retrait.");
+      document.getElementById("modalContent").innerHTML = `
+        <h3 class="card-title" style="margin-bottom:4px;">Simulation d'achat VIP (${p.itemName})</h3>
+        <p class="card-sub" style="margin-bottom:12px;">
+          Article à ajouter/valider : <strong>${p.itemName}</strong> · Mise : <strong>${p.cost} HTG</strong> → Retour : <strong>${p.totalReturn} HTG</strong>.
+        </p>
+        <div class="alert-box alert-info">
+          Voulez-vous confirmer l'achat de <strong>${p.itemName}</strong> (${p.cost} HTG) ? Après validation, vous recevrez le statut <em>VIP payé avec succès — attendez quelques minutes pour recevoir la tâche</em>.
+        </div>
+        <button class="btn btn-emerald" onclick="confirmVipPlan('${p.id}')">Oui, acheter ${p.itemName} (${p.cost} HTG)</button>
+      `;
+      document.getElementById("modalBackdrop").classList.add("open");
+    }
+
+    async function confirmVipPlan(planId) {
+      const p = STATE.plans.find(x => x.id === planId);
+      const data = await postAction({
+        type: "plan",
+        planName: p.name,
+        itemName: p.itemName,
+        cost: p.cost,
+        totalReturn: p.totalReturn
+      });
+      if (data) {
+        closeModal();
+        showToast("VIP payé avec succès — attendez quelques minutes pour recevoir la tâche.");
+      }
     }
 
     function openModal(type) {
@@ -631,20 +739,17 @@
             <label>Transcode NatCash (12 chiffres)</label>
             <input class="input" id="depTranscode" placeholder="Ex: 123456789012" />
           </div>
-          <div class="field">
-            <label>Photo de confirmation (Caméra ou Galerie)</label>
-            <input class="input" type="file" accept="image/*" capture="environment" id="depPhoto" />
-          </div>
+          ${renderPhotoPickers("depP")}
           <button class="btn btn-primary" onclick="submitDeposit()">Envoyer le dépôt pour validation</button>
         `;
       } else {
-        if (STATE.user.activeTaskLocked) return showToast("Retrait bloqué : terminez la tâche de votre pack.");
+        if (STATE.user.activeTaskLocked) return showToast("Retrait bloqué : attendez la fin de votre tâche VIP en cours.");
         if (STATE.user.balance < 500) return showToast("Minimum de retrait : 500 HTG.");
         sheet.innerHTML = `
           <h3 class="card-title" style="margin-bottom:4px;">Retrait NatCash</h3>
           <p class="card-sub" style="margin-bottom:12px;">Disponible : ${STATE.user.balance} HTG · Minimum : 500 HTG · Délai estimé : ~2 heures.</p>
           <div class="field">
-            <label>Nom complet du titulaire NatCash</label>
+            <label>Nom du titulaire NatCash</label>
             <input class="input" id="witHolder" placeholder="Ex: Jean Baptiste" />
           </div>
           <div class="field">
@@ -666,9 +771,9 @@
     async function submitDeposit() {
       const amount = Number(document.getElementById("depAmount").value);
       const transcode = document.getElementById("depTranscode").value.trim();
-      const fileInput = document.getElementById("depPhoto");
-      const fileObj = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
-      if (!fileObj) return showToast("Ajoutez ou prenez la photo de votre envoi NatCash.");
+      const fileInput = document.getElementById("depPFinal");
+      const fileObj = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      if (!fileObj) return showToast("Prenez une photo ou choisissez-en une dans la galerie.");
       const data = await postAction({ type: "deposit", amount, transcode }, fileObj);
       if (data) {
         closeModal();
@@ -683,7 +788,7 @@
       const data = await postAction({ type: "withdraw", holderName, phone, amount });
       if (data) {
         closeModal();
-        showToast("Demande envoyée : votre retrait prendra à peu près 2 heures après approbation admin.");
+        showToast("Votre retrait prendra à peu près 2 heures de temps après approbation admin.");
       }
     }
 
