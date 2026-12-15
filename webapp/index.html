@@ -19,11 +19,9 @@
       --emerald-border: #a7f3d0;
       --amber: #b45309;
       --amber-soft: #fffbeb;
-      --danger: #dc2626;
       --radius: 14px;
       --shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
     }
-
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
@@ -33,8 +31,6 @@
       padding-bottom: 84px;
       line-height: 1.45;
     }
-
-    /* Top Navigation Bar */
     .topbar {
       position: sticky;
       top: 0;
@@ -46,408 +42,120 @@
       align-items: center;
       justify-content: space-between;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 17px;
-      letter-spacing: -0.02em;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.02em; }
     .brand-mark {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background: var(--ink);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-size: 13px;
-      font-weight: 700;
+      width: 32px; height: 32px; border-radius: 8px; background: var(--ink); color: #fff;
+      display: grid; place-items: center; font-size: 13px; font-weight: 700;
     }
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
     .pill-balance {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid var(--emerald-border);
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
+      background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border);
+      padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
     }
     .lang-btn {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 9px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink);
-      cursor: pointer;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 9px; font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer;
     }
-
-    /* Announcement Banner */
     .notice-bar {
-      background: #111827;
-      color: #f9fafb;
-      font-size: 12.5px;
-      padding: 9px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      background: #111827; color: #f9fafb; font-size: 12.5px; padding: 9px 16px;
+      display: flex; align-items: center; gap: 10px;
     }
     .notice-tag {
-      background: var(--emerald);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      padding: 2px 6px;
-      border-radius: 4px;
-      letter-spacing: 0.04em;
-      flex-shrink: 0;
+      background: var(--emerald); color: #fff; font-size: 10px; font-weight: 700;
+      text-transform: uppercase; padding: 2px 6px; border-radius: 4px; flex-shrink: 0;
     }
-
-    .container {
-      max-width: 540px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-
+    .container { max-width: 540px; margin: 0 auto; padding: 16px; }
     .view { display: none; }
     .view.active { display: block; }
-
-    /* Cards & Typography */
     .section-label {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      margin: 18px 0 8px;
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); margin: 18px 0 8px;
     }
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      box-shadow: var(--shadow);
-      margin-bottom: 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px; box-shadow: var(--shadow); margin-bottom: 12px;
     }
-    .card-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-    .card-title {
-      font-size: 15px;
-      font-weight: 600;
-      margin: 0;
-    }
-    .card-sub {
-      font-size: 13px;
-      color: var(--muted);
-      margin: 3px 0 0;
-    }
-
-    /* Wallet Hero Card */
+    .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .card-title { font-size: 15px; font-weight: 600; margin: 0; }
+    .card-sub { font-size: 13px; color: var(--muted); margin: 3px 0 0; }
     .wallet-hero {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      box-shadow: var(--shadow);
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; box-shadow: var(--shadow);
     }
-    .wallet-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .wallet-caption {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--muted);
-    }
+    .wallet-row { display: flex; justify-content: space-between; align-items: center; }
+    .wallet-caption { font-size: 12px; font-weight: 500; color: var(--muted); }
     .natcash-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 4px 8px;
-      border-radius: 6px;
-      background: #fff7ed;
-      color: #c2410c;
-      border: 1px solid #fed7aa;
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+      padding: 4px 8px; border-radius: 6px; background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa;
     }
-    .balance-big {
-      font-size: 32px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      margin: 8px 0 4px;
-    }
-    .balance-big span {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--muted);
-    }
-    .progress-wrap {
-      margin: 14px 0;
-    }
-    .progress-meta {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-    .progress-track {
-      height: 7px;
-      background: #e5e7eb;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .progress-fill {
-      height: 100%;
-      background: var(--emerald);
-      border-radius: 999px;
-      transition: width 0.3s ease;
-    }
-
-    .btn-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 14px;
-    }
+    .balance-big { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; margin: 8px 0 4px; }
+    .balance-big span { font-size: 15px; font-weight: 600; color: var(--muted); }
+    .progress-wrap { margin: 14px 0; }
+    .progress-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .progress-track { height: 7px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--emerald); border-radius: 999px; transition: width 0.3s ease; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      width: 100%;
-      padding: 11px 14px;
-      border-radius: 10px;
-      font-size: 13.5px;
-      font-weight: 600;
-      border: 1px solid transparent;
-      cursor: pointer;
-      font-family: inherit;
-      transition: opacity 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+      padding: 11px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
+      border: 1px solid transparent; cursor: pointer; font-family: inherit;
     }
     .btn:active { opacity: 0.85; }
-    .btn-primary {
-      background: var(--ink);
-      color: #fff;
-    }
-    .btn-emerald {
-      background: var(--emerald);
-      color: #fff;
-    }
-    .btn-outline {
-      background: var(--surface);
-      border-color: var(--border);
-      color: var(--ink);
-    }
-    .btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    /* Stats Row */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 12px;
-    }
-    .stat-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-    }
-    .stat-val {
-      font-size: 19px;
-      font-weight: 700;
-      margin-top: 4px;
-    }
-
-    /* Badges */
+    .btn-primary { background: var(--ink); color: #fff; }
+    .btn-emerald { background: var(--emerald); color: #fff; }
+    .btn-outline { background: var(--surface); border-color: var(--border); color: var(--ink); }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+    .stat-val { font-size: 19px; font-weight: 700; margin-top: 4px; }
     .reward-pill {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      border: 1px solid var(--emerald-border);
-      font-size: 12.5px;
-      font-weight: 700;
-      padding: 4px 9px;
-      border-radius: 8px;
-      white-space: nowrap;
+      background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border);
+      font-size: 12.5px; font-weight: 700; padding: 4px 9px; border-radius: 8px; white-space: nowrap;
     }
     .status-pill {
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: #f3f4f6;
-      color: #374151;
+      font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: #f3f4f6; color: #374151;
     }
     .status-pill.pending { background: var(--amber-soft); color: var(--amber); }
-    .status-pill.done { background: var(--emerald-soft); color: var(--emerald); }
-
-    /* Quiz Options */
     .quiz-option {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      text-align: left;
-      padding: 11px 13px;
-      margin-top: 8px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 13.5px;
-      font-weight: 500;
-      color: var(--ink);
-      cursor: pointer;
-      font-family: inherit;
+      display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left;
+      padding: 11px 13px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); font-size: 13.5px; font-weight: 500; color: var(--ink); cursor: pointer; font-family: inherit;
     }
-    .quiz-option.selected {
-      border-color: var(--ink);
-      background: #f3f4f6;
-      font-weight: 600;
-    }
-
-    /* Forms & Inputs */
+    .quiz-option.selected { border-color: var(--ink); background: #f3f4f6; font-weight: 600; }
     .field { margin-bottom: 12px; }
-    .field label {
-      display: block;
-      font-size: 12.5px;
-      font-weight: 600;
-      margin-bottom: 5px;
-      color: var(--ink);
-    }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; color: var(--ink); }
     .input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      font-size: 14px;
-      font-family: inherit;
-      background: var(--surface);
-      color: var(--ink);
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 14px; font-family: inherit; background: var(--surface); color: var(--ink);
     }
-    .input:focus {
-      outline: none;
-      border-color: var(--ink);
-    }
-
-    .alert-box {
-      padding: 11px 13px;
-      border-radius: 10px;
-      font-size: 12.5px;
-      margin-bottom: 12px;
-      border: 1px solid;
-    }
-    .alert-warn {
-      background: var(--amber-soft);
-      border-color: #fde68a;
-      color: var(--amber);
-    }
-    .alert-info {
-      background: #f8fafc;
-      border-color: var(--border);
-      color: #334155;
-    }
-
-    /* History List */
-    .tx-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 11px 0;
-      border-bottom: 1px solid var(--border);
-    }
+    .input:focus { outline: none; border-color: var(--ink); }
+    .alert-box { padding: 11px 13px; border-radius: 10px; font-size: 12.5px; margin-bottom: 12px; border: 1px solid; }
+    .alert-info { background: #f8fafc; border-color: var(--border); color: #334155; }
+    .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border); }
     .tx-item:last-child { border-bottom: none; }
-
-    /* Bottom Tab Bar */
     .tabbar {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      padding: 7px 4px 10px;
-      z-index: 50;
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface);
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 7px 4px 10px; z-index: 50;
     }
     .tab-btn {
-      background: none;
-      border: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--muted);
-      cursor: pointer;
-      font-family: inherit;
+      background: none; border: none; display: flex; flex-direction: column; align-items: center;
+      gap: 3px; font-size: 11px; font-weight: 500; color: var(--muted); cursor: pointer; font-family: inherit;
     }
-    .tab-btn svg {
-      width: 20px;
-      height: 20px;
-      stroke-width: 1.9;
-    }
-    .tab-btn.active {
-      color: var(--ink);
-      font-weight: 700;
-    }
-
-    /* Modal */
+    .tab-btn svg { width: 20px; height: 20px; stroke-width: 1.9; }
+    .tab-btn.active { color: var(--ink); font-weight: 700; }
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(17, 24, 39, 0.45);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 60;
+      position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45); display: none;
+      align-items: flex-end; justify-content: center; z-index: 60;
     }
     .modal-backdrop.open { display: flex; }
     .modal-sheet {
-      background: var(--surface);
-      width: 100%;
-      max-width: 540px;
-      border-radius: 18px 18px 0 0;
-      padding: 20px 16px 26px;
-      max-height: 88vh;
-      overflow-y: auto;
+      background: var(--surface); width: 100%; max-width: 540px; border-radius: 18px 18px 0 0;
+      padding: 20px 16px 26px; max-height: 88vh; overflow-y: auto;
     }
     .toast {
-      position: fixed;
-      top: 64px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--ink);
-      color: #fff;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      z-index: 80;
-      display: none;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: var(--ink);
+      color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
+      z-index: 80; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.18);
     }
   </style>
 </head>
@@ -460,12 +168,12 @@
     </div>
     <div class="top-actions">
       <div class="pill-balance" id="topBalance">0 HTG</div>
-      <button class="lang-btn" id="langToggle" onclick="toggleLang()">HT / FR</button>
+      <button class="lang-btn" id="langToggle" onclick="toggleLang()">FR → HT</button>
     </div>
   </header>
 
   <div class="notice-bar">
-    <span class="notice-tag" data-i18n="infoTag">INFO</span>
+    <span class="notice-tag">INFO</span>
     <span id="announcementText" style="flex:1;">Bienvenue sur B2K Pay — Dépôts et retraits vérifiés via NatCash (Min. 500 HTG).</span>
   </div>
 
@@ -473,11 +181,40 @@
 
   <main class="container">
 
+    <!-- ÉCRAN DE CONNEXION / INSCRIPTION SERVEUR -->
+    <section id="view-auth" class="view">
+      <div class="section-label">ACCÈS SÉCURISÉ B2K PAY</div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" id="authHeading">Créer mon compte partenaire</h3>
+            <p class="card-sub">Vos données et votre solde sont sauvegardés sur le serveur et accessibles depuis n'importe quel téléphone.</p>
+          </div>
+        </div>
+        <div class="field" id="authNameWrap">
+          <label>Nom complet</label>
+          <input class="input" id="authName" placeholder="Ex: Ruben Chrispin" />
+        </div>
+        <div class="field">
+          <label>Numéro NatCash (8 chiffres)</label>
+          <input class="input" id="authPhone" placeholder="Ex: 43528461" />
+        </div>
+        <div class="field">
+          <label>Mot de passe</label>
+          <input class="input" type="password" id="authPassword" placeholder="Minimum 4 caractères" />
+        </div>
+        <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">Créer mon compte</button>
+        <button class="btn btn-outline" style="margin-top:8px;" id="authSwitchBtn" onclick="toggleAuthMode()">
+          J'ai déjà un compte · Se connecter
+        </button>
+      </div>
+    </section>
+
     <!-- 1. ACCUEIL -->
-    <section id="view-home" class="view active">
+    <section id="view-home" class="view">
       <div class="wallet-hero">
         <div class="wallet-row">
-          <span class="wallet-caption" data-i18n="availBalance">SOLDE DISPONIBLE</span>
+          <span class="wallet-caption" id="welcomeUser">SOLDE DISPONIBLE</span>
           <span class="natcash-badge">● NatCash HTG</span>
         </div>
         <div class="balance-big"><span id="mainBalance" style="font-size:32px;color:var(--ink);">0</span> <span>HTG</span></div>
@@ -485,7 +222,7 @@
 
         <div class="progress-wrap">
           <div class="progress-meta">
-            <span data-i18n="withdrawGoal">Objectif retrait (500 HTG)</span>
+            <span>Objectif retrait (500 HTG)</span>
             <span id="progressPct">0%</span>
           </div>
           <div class="progress-track">
@@ -494,69 +231,69 @@
         </div>
 
         <div class="btn-grid">
-          <button class="btn btn-primary" onclick="openModal('deposit')" data-i18n="btnDeposit">+ Déposer</button>
-          <button class="btn btn-outline" id="homeWithdrawBtn" onclick="openModal('withdraw')" data-i18n="btnWithdraw">↑ Retirer</button>
+          <button class="btn btn-primary" onclick="openModal('deposit')">+ Déposer</button>
+          <button class="btn btn-outline" onclick="openModal('withdraw')">↑ Retirer</button>
         </div>
       </div>
 
       <div class="stats-grid">
         <div class="stat-box">
-          <div class="wallet-caption" data-i18n="statEarned">Gains Missions</div>
+          <div class="wallet-caption">Gains Missions</div>
           <div class="stat-val" id="statMissions">0 HTG</div>
         </div>
         <div class="stat-box">
-          <div class="wallet-caption" data-i18n="statPending">En attente admin</div>
+          <div class="wallet-caption">En attente admin</div>
           <div class="stat-val" id="statPending">0 HTG</div>
         </div>
       </div>
 
-      <div class="section-label" data-i18n="secQuick">ACCÈS RAPIDE</div>
+      <div class="section-label">ACCÈS RAPIDE</div>
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title" data-i18n="dailyQuizTitle">Quiz du jour & Micro-tâches</h3>
-            <p class="card-sub" data-i18n="dailyQuizSub">Complétez les actions vérifiées pour gagner entre 5 et 50 HTG par mission.</p>
+            <h3 class="card-title">Quiz du jour & Micro-tâches</h3>
+            <p class="card-sub">Complétez les actions vérifiées pour gagner entre 5 et 50 HTG par mission.</p>
           </div>
           <span class="reward-pill">+5 à +50 HTG</span>
         </div>
-        <button class="btn btn-emerald" onclick="switchTab('tasks')" data-i18n="goTasks">Voir les tâches disponibles</button>
+        <button class="btn btn-emerald" onclick="switchTab('tasks')">Voir les tâches disponibles</button>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title" data-i18n="vipHomeTitle">Packs Marchands & Commissions</h3>
-            <p class="card-sub" data-i18n="vipHomeSub">Activez un pack partenaire, validez la commande associée et débloquez votre commission.</p>
+            <h3 class="card-title">Packs Marchands & Commissions</h3>
+            <p class="card-sub">Activez un pack partenaire, validez la commande associée et débloquez votre commission.</p>
           </div>
           <span class="status-pill">VIP</span>
         </div>
-        <button class="btn btn-outline" onclick="switchTab('plans')" data-i18n="goPlans">Consulter les packs</button>
+        <button class="btn btn-outline" onclick="switchTab('plans')">Consulter les packs</button>
       </div>
     </section>
 
     <!-- 2. TÂCHES & QUIZ -->
     <section id="view-tasks" class="view">
-      <div class="section-label" data-i18n="secQuiz">QUIZ DU JOUR</div>
-      <div class="card" id="quizContainer">
+      <div class="section-label">QUIZ DU JOUR</div>
+      <div class="card">
         <div class="card-header">
           <div>
             <h3 class="card-title" id="quizQuestion">Chargement du quiz...</h3>
-            <p class="card-sub" id="quizHint">Choisissez la bonne réponse pour créditer votre solde après validation.</p>
+            <p class="card-sub">Choisissez la bonne réponse pour créditer votre solde après validation.</p>
           </div>
           <span class="reward-pill" id="quizReward">+15 HTG</span>
         </div>
         <div id="quizOptions"></div>
-        <button class="btn btn-primary" id="submitQuizBtn" style="margin-top:12px;" onclick="submitQuiz()" data-i18n="btnValidateQuiz">Valider ma réponse</button>
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="submitQuiz()">Valider ma réponse</button>
       </div>
 
-      <div class="section-label" data-i18n="secTasks">TÂCHES DISPONIBLES (5 À 50 HTG)</div>
+      <div class="section-label">TÂCHES DISPONIBLES (5 À 50 HTG)</div>
       <div id="tasksList"></div>
     </section>
 
     <!-- 3. PACKS VIP / COMMISSIONS -->
     <section id="view-plans" class="view">
-      <div class="section-label" data-i18n="secPlans">PROGRAMME PARTENAIRE E-COMMERCE</div>
-      <div class="alert-box alert-info" data-i18n="planRule">
+      <div class="section-label">PROGRAMME PARTENAIRE E-COMMERCE</div>
+      <div class="alert-box alert-info">
         Fonctionnement : choisissez un pack, effectuez l'action marchande demandée puis soumettez la preuve. Le retrait reste verrouillé tant que la mission du pack n'est pas complétée.
       </div>
       <div id="plansList"></div>
@@ -564,30 +301,30 @@
 
     <!-- 4. PORTEFEUILLE -->
     <section id="view-wallet" class="view">
-      <div class="section-label" data-i18n="secWallet">GESTION NATCASH</div>
+      <div class="section-label">GESTION NATCASH</div>
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title" data-i18n="depositTitle">Déposer via NatCash</h3>
-            <p class="card-sub">Transfert direct vers le compte marchand B2K Pay, validé par l'administrateur.</p>
+            <h3 class="card-title">Déposer via NatCash</h3>
+            <p class="card-sub">Numéro marchand officiel : <strong>+509 4352-8461</strong></p>
           </div>
           <span class="natcash-badge">NatCash</span>
         </div>
-        <button class="btn btn-primary" onclick="openModal('deposit')" data-i18n="btnNewDeposit">Faire un dépôt NatCash</button>
+        <button class="btn btn-primary" onclick="openModal('deposit')">Faire un dépôt NatCash</button>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title" data-i18n="withdrawTitle">Retirer vers NatCash</h3>
+            <h3 class="card-title">Retirer vers NatCash</h3>
             <p class="card-sub">Minimum : 500 HTG · Toutes les tâches actives doivent être terminées.</p>
           </div>
           <span class="status-pill">Min. 500 HTG</span>
         </div>
-        <button class="btn btn-outline" onclick="openModal('withdraw')" data-i18n="btnRequestWithdraw">Demander un retrait</button>
+        <button class="btn btn-outline" onclick="openModal('withdraw')">Demander un retrait</button>
       </div>
 
-      <div class="section-label" data-i18n="secHistory">HISTORIQUE DES TRANSACTIONS</div>
+      <div class="section-label">HISTORIQUE DES TRANSACTIONS</div>
       <div class="card" id="txHistory">
         <p class="card-sub">Aucune opération enregistrée pour le moment.</p>
       </div>
@@ -595,20 +332,22 @@
 
     <!-- 5. PROFIL & SUPPORT -->
     <section id="view-profile" class="view">
-      <div class="section-label" data-i18n="secProfile">COMPTE UTILISATEUR</div>
+      <div class="section-label">COMPTE ENREGISTRÉ SUR LE SERVEUR</div>
       <div class="card">
-        <div class="field">
-          <label data-i18n="lblName">Nom complet</label>
-          <input class="input" id="profName" placeholder="Ex: Jean Baptiste" />
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" id="profDisplayName">-</h3>
+            <p class="card-sub" id="profDisplayPhone">-</p>
+          </div>
+          <span class="reward-pill">Synchronisé</span>
         </div>
-        <div class="field">
-          <label data-i18n="lblPhone">Numéro NatCash (+509)</label>
-          <input class="input" id="profPhone" placeholder="Ex: 4352-8461" />
-        </div>
-        <button class="btn btn-primary" onclick="saveProfile()" data-i18n="btnSaveProf">Enregistrer mes informations</button>
+        <p class="card-sub" style="margin-bottom:12px;">
+          Votre session reste active sur cet appareil. En cas de changement de téléphone, connectez-vous simplement avec votre numéro NatCash et votre mot de passe.
+        </p>
+        <button class="btn btn-outline" onclick="logoutUser()">Se déconnecter de cet appareil</button>
       </div>
 
-      <div class="section-label" data-i18n="secSupport">SUPPORT & CONFORMITÉ</div>
+      <div class="section-label">SUPPORT & CONFORMITÉ</div>
       <div class="card">
         <div class="card-header">
           <div>
@@ -617,155 +356,55 @@
           </div>
         </div>
         <a href="https://t.me/b2k_ruben" target="_blank" style="text-decoration:none;">
-          <button class="btn btn-outline" data-i18n="btnContactAdmin">Contacter l'administrateur sur Telegram</button>
+          <button class="btn btn-outline">Contacter l'administrateur sur Telegram</button>
         </a>
       </div>
     </section>
 
   </main>
 
-  <!-- Bottom Tab Navigation -->
-  <nav class="tabbar">
+  <nav class="tabbar" id="bottomNav">
     <button class="tab-btn active" data-tab="home" onclick="switchTab('home')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-      <span data-i18n="navHome">Accueil</span>
+      <span>Accueil</span>
     </button>
     <button class="tab-btn" data-tab="tasks" onclick="switchTab('tasks')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-      <span data-i18n="navTasks">Tâches</span>
+      <span>Tâches</span>
     </button>
     <button class="tab-btn" data-tab="plans" onclick="switchTab('plans')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-      <span data-i18n="navPlans">Packs</span>
+      <span>Packs</span>
     </button>
     <button class="tab-btn" data-tab="wallet" onclick="switchTab('wallet')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-      <span data-i18n="navWallet">Portefeuille</span>
+      <span>Portefeuille</span>
     </button>
     <button class="tab-btn" data-tab="profile" onclick="switchTab('profile')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      <span data-i18n="navProfile">Profil</span>
+      <span>Profil</span>
     </button>
   </nav>
 
-  <!-- Modal Sheet -->
   <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
     <div class="modal-sheet" id="modalContent"></div>
   </div>
 
   <script>
-    const I18N = {
-      fr: {
-        infoTag: "INFO",
-        availBalance: "SOLDE DISPONIBLE",
-        withdrawGoal: "Objectif retrait (500 HTG)",
-        btnDeposit: "+ Déposer",
-        btnWithdraw: "↑ Retirer",
-        statEarned: "Gains Missions",
-        statPending: "En attente admin",
-        secQuick: "ACCÈS RAPIDE",
-        dailyQuizTitle: "Quiz du jour & Micro-tâches",
-        dailyQuizSub: "Complétez les actions vérifiées pour gagner entre 5 et 50 HTG par mission.",
-        goTasks: "Voir les tâches disponibles",
-        vipHomeTitle: "Packs Marchands & Commissions",
-        vipHomeSub: "Activez un pack partenaire, validez la commande associée et débloquez votre commission.",
-        goPlans: "Consulter les packs",
-        secQuiz: "QUIZ DU JOUR",
-        btnValidateQuiz: "Valider ma réponse",
-        secTasks: "TÂCHES DISPONIBLES (5 À 50 HTG)",
-        secPlans: "PROGRAMME PARTENAIRE E-COMMERCE",
-        planRule: "Fonctionnement : choisissez un pack, effectuez l'action marchande demandée puis soumettez la preuve. Le retrait reste verrouillé tant que la mission du pack n'est pas complétée.",
-        secWallet: "GESTION NATCASH",
-        depositTitle: "Déposer via NatCash",
-        btnNewDeposit: "Faire un dépôt NatCash",
-        withdrawTitle: "Retirer vers NatCash",
-        btnRequestWithdraw: "Demander un retrait",
-        secHistory: "HISTORIQUE DES TRANSACTIONS",
-        secProfile: "COMPTE UTILISATEUR",
-        lblName: "Nom complet",
-        lblPhone: "Numéro NatCash (+509)",
-        btnSaveProf: "Enregistrer mes informations",
-        secSupport: "SUPPORT & CONFORMITÉ",
-        btnContactAdmin: "Contacter l'administrateur sur Telegram",
-        navHome: "Accueil",
-        navTasks: "Tâches",
-        navPlans: "Packs",
-        navWallet: "Portefeuille",
-        navProfile: "Profil"
-      },
-      ht: {
-        infoTag: "ENFÒ",
-        availBalance: "KÒB KI DISPONIB",
-        withdrawGoal: "Objektif retrè (500 HTG)",
-        btnDeposit: "+ Depoze",
-        btnWithdraw: "↑ Retire",
-        statEarned: "Kòb Tach yo",
-        statPending: "Ap tann admin",
-        secQuick: "AKSÈ RAPID",
-        dailyQuizTitle: "Kwiz jounen an & Ti tach",
-        dailyQuizSub: "Fè aksyon verifye yo pou w touche ant 5 ak 50 HTG pou chak tach.",
-        goTasks: "Gade tach ki disponib yo",
-        vipHomeTitle: "Pak Komèsan & Komisyon",
-        vipHomeSub: "Aktive yon pak patnè, valide kòmand lan epi debloke komisyon ou.",
-        goPlans: "Gade pak yo",
-        secQuiz: "KWIZ JOUNEN AN",
-        btnValidateQuiz: "Valide repons mwen",
-        secTasks: "TACH KI DISPONIB (5 A 50 HTG)",
-        secPlans: "PWOGRAM PATNÈ E-COMMERCE",
-        planRule: "Fonksyonman : chwazi yon pak, fè aksyon komèsan yo mande a epi voye prèv la. Retrè a rete bloke toutotan tach pak la poko fini.",
-        secWallet: "JESYON NATCASH",
-        depositTitle: "Depoze ak NatCash",
-        btnNewDeposit: "Fè yon depo NatCash",
-        withdrawTitle: "Retire sou NatCash",
-        btnRequestWithdraw: "Mande yon retrè",
-        secHistory: "ISTORIK TRANZAKSYON YO",
-        secProfile: "KONT ITILIZATÈ",
-        lblName: "Non konplè",
-        lblPhone: "Nimewo NatCash (+509)",
-        btnSaveProf: "Anrejistre enfòmasyon mwen",
-        secSupport: "SIPÒ & SEKIRITE",
-        btnContactAdmin: "Kontakte administratè a sou Telegram",
-        navHome: "Akèy",
-        navTasks: "Tach",
-        navPlans: "Pak",
-        navWallet: "Bous",
-        navProfile: "Pwofil"
-      }
-    };
-
     const STATE = {
-      lang: localStorage.getItem("b2k_lang") || "fr",
-      userId: localStorage.getItem("b2k_uid") || ("USR-" + Math.floor(100000 + Math.random() * 900000)),
-      name: localStorage.getItem("b2k_name") || "",
-      phone: localStorage.getItem("b2k_phone") || "",
-      balance: Number(localStorage.getItem("b2k_bal") || 0),
-      pending: Number(localStorage.getItem("b2k_pend") || 0),
-      missionsEarned: Number(localStorage.getItem("b2k_earned") || 0),
-      activeTaskLocked: localStorage.getItem("b2k_locked") === "1",
+      token: localStorage.getItem("b2k_session_token") || "",
+      authMode: "register",
+      user: null,
       selectedQuizIndex: null,
-      quizAnswered: false,
-      merchantNatcash: "4352-8461",
+      merchantNatcash: "+509 4352-8461",
       announcement: "Bienvenue sur B2K Pay — Dépôts et retraits vérifiés via NatCash (Min. 500 HTG).",
-      quiz: {
-        id: "q1",
-        question: "Quel est le montant minimum requis pour effectuer un retrait sur B2K Pay ?",
-        options: ["100 HTG", "250 HTG", "500 HTG", "1 000 HTG"],
-        correctIndex: 2,
-        reward: 15
-      },
-      tasks: [
-        { id: "t1", title: "S'abonner à la chaîne officielle B2K", desc: "Rejoignez le canal partenaire et envoyez votre pseudo ou capture.", reward: 25, link: "https://t.me/b2k_ruben", status: "open" },
-        { id: "t2", title: "Partager la boutique partenaire", desc: "Partagez le lien produit et soumettez le lien de votre publication.", reward: 50, link: "https://t.me/b2k_ruben", status: "open" },
-        { id: "t3", title: "Vérification rapide du profil", desc: "Renseignez votre nom et numéro NatCash dans l'onglet Profil.", reward: 10, link: "#profile", status: "open" }
-      ],
+      quiz: { id: "q1", question: "", options: [], correctIndex: 2, reward: 15 },
+      tasks: [],
       plans: [
-        { id: "p1", name: "Pack Starter Marchand", cost: 500, commission: 150, totalReturn: 650, task: "Valider 1 commande test partenaire et soumettre le reçu." },
+        { id: "p1", name: "Pack Starter Marchand", cost: 500, commission: 150, totalReturn: 650, task: "Valider 1 commande partenaire et soumettre le reçu." },
         { id: "p2", name: "Pack Business Pro", cost: 1000, commission: 300, totalReturn: 1300, task: "Valider 2 commandes produits partenaires et soumettre les preuves." }
-      ],
-      transactions: JSON.parse(localStorage.getItem("b2k_tx") || "[]")
+      ]
     };
-
-    localStorage.setItem("b2k_uid", STATE.userId);
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -774,30 +413,50 @@
       setTimeout(() => { el.style.display = "none"; }, 3200);
     }
 
-    function persist() {
-      localStorage.setItem("b2k_bal", STATE.balance);
-      localStorage.setItem("b2k_pend", STATE.pending);
-      localStorage.setItem("b2k_earned", STATE.missionsEarned);
-      localStorage.setItem("b2k_locked", STATE.activeTaskLocked ? "1" : "0");
-      localStorage.setItem("b2k_tx", JSON.stringify(STATE.transactions));
+    function toggleAuthMode() {
+      STATE.authMode = STATE.authMode === "register" ? "login" : "register";
+      const isReg = STATE.authMode === "register";
+      document.getElementById("authHeading").textContent = isReg ? "Créer mon compte partenaire" : "Connexion à mon compte";
+      document.getElementById("authNameWrap").style.display = isReg ? "block" : "none";
+      document.getElementById("authSubmitBtn").textContent = isReg ? "Créer mon compte" : "Se connecter";
+      document.getElementById("authSwitchBtn").textContent = isReg ? "J'ai déjà un compte · Se connecter" : "Nouveau membre · Créer un compte";
     }
 
-    function applyLang() {
-      const dict = I18N[STATE.lang];
-      document.querySelectorAll("[data-i18n]").forEach(el => {
-        const key = el.getAttribute("data-i18n");
-        if (dict[key]) el.textContent = dict[key];
+    async function submitAuth() {
+      const name = document.getElementById("authName").value.trim();
+      const phone = document.getElementById("authPhone").value.trim();
+      const password = document.getElementById("authPassword").value.trim();
+      const url = STATE.authMode === "register" ? "/api/register" : "/api/login";
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, phone, password })
       });
-      document.getElementById("langToggle").textContent = STATE.lang === "fr" ? "FR → HT" : "HT → FR";
+      const data = await res.json();
+      if (!data.ok) return showToast(data.error || "Erreur d'authentification.");
+
+      STATE.token = data.user.token;
+      STATE.user = data.user;
+      localStorage.setItem("b2k_session_token", STATE.token);
+      showToast("Connecté : " + data.user.name);
+      switchTab("home");
+      renderAll();
     }
 
-    function toggleLang() {
-      STATE.lang = STATE.lang === "fr" ? "ht" : "fr";
-      localStorage.setItem("b2k_lang", STATE.lang);
-      applyLang();
+    function logoutUser() {
+      localStorage.removeItem("b2k_session_token");
+      STATE.token = "";
+      STATE.user = null;
+      renderAll();
     }
 
     function switchTab(tab) {
+      if (!STATE.user) {
+        document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+        document.getElementById("view-auth").classList.add("active");
+        return;
+      }
       document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
       document.getElementById("view-" + tab).classList.add("active");
       document.querySelectorAll(".tab-btn").forEach(b => {
@@ -806,52 +465,58 @@
     }
 
     function renderAll() {
-      document.getElementById("topBalance").textContent = STATE.balance + " HTG";
-      document.getElementById("mainBalance").textContent = STATE.balance;
-      document.getElementById("statMissions").textContent = STATE.missionsEarned + " HTG";
-      document.getElementById("statPending").textContent = STATE.pending + " HTG";
       document.getElementById("announcementText").textContent = STATE.announcement;
 
-      const pct = Math.min(100, Math.round((STATE.balance / 500) * 100));
+      if (!STATE.user) {
+        document.getElementById("bottomNav").style.display = "none";
+        document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+        document.getElementById("view-auth").classList.add("active");
+        return;
+      }
+
+      document.getElementById("bottomNav").style.display = "grid";
+      const u = STATE.user;
+      document.getElementById("topBalance").textContent = u.balance + " HTG";
+      document.getElementById("mainBalance").textContent = u.balance;
+      document.getElementById("welcomeUser").textContent = "SOLDE DE " + u.name.toUpperCase();
+      document.getElementById("statMissions").textContent = u.missionsEarned + " HTG";
+      document.getElementById("statPending").textContent = u.pending + " HTG";
+      document.getElementById("profDisplayName").textContent = u.name;
+      document.getElementById("profDisplayPhone").textContent = "NatCash : " + u.phone;
+
+      const pct = Math.min(100, Math.round((u.balance / 500) * 100));
       document.getElementById("progressPct").textContent = pct + "%";
       document.getElementById("progressBar").style.width = pct + "%";
 
       const lockEl = document.getElementById("lockNotice");
-      if (STATE.activeTaskLocked) {
+      if (u.activeTaskLocked) {
         lockEl.textContent = "⚠️ Retrait verrouillé : terminez votre tâche de pack en cours.";
         lockEl.style.color = "var(--amber)";
-      } else if (STATE.balance < 500) {
-        lockEl.textContent = `Il vous manque ${500 - STATE.balance} HTG pour atteindre le seuil de retrait (500 HTG).`;
+      } else if (u.balance < 500) {
+        lockEl.textContent = `Il vous manque ${500 - u.balance} HTG pour atteindre le seuil de retrait (500 HTG).`;
         lockEl.style.color = "var(--muted)";
       } else {
         lockEl.textContent = "✅ Seuil atteint : vous pouvez demander un retrait NatCash.";
         lockEl.style.color = "var(--emerald)";
       }
 
-      // Render Quiz
+      // Quiz
       document.getElementById("quizQuestion").textContent = STATE.quiz.question;
       document.getElementById("quizReward").textContent = "+" + STATE.quiz.reward + " HTG";
       const qOpts = document.getElementById("quizOptions");
       qOpts.innerHTML = "";
-      STATE.quiz.options.forEach((opt, idx) => {
+      (STATE.quiz.options || []).forEach((opt, idx) => {
         const btn = document.createElement("button");
         btn.className = "quiz-option" + (STATE.selectedQuizIndex === idx ? " selected" : "");
         btn.innerHTML = `<span>${String.fromCharCode(65 + idx)}. ${opt}</span><span>${STATE.selectedQuizIndex === idx ? "●" : ""}</span>`;
-        btn.onclick = () => {
-          if (STATE.quizAnswered) return;
-          STATE.selectedQuizIndex = idx;
-          renderAll();
-        };
+        btn.onclick = () => { STATE.selectedQuizIndex = idx; renderAll(); };
         qOpts.appendChild(btn);
       });
 
-      // Render Tasks
+      // Tâches
       const tList = document.getElementById("tasksList");
-      tList.innerHTML = "";
-      STATE.tasks.forEach(t => {
-        const div = document.createElement("div");
-        div.className = "card";
-        div.innerHTML = `
+      tList.innerHTML = STATE.tasks.map(t => `
+        <div class="card">
           <div class="card-header">
             <div>
               <h3 class="card-title">${t.title}</h3>
@@ -865,17 +530,12 @@
             </a>
             <button class="btn btn-primary" onclick="openProofModal('${t.id}')">Soumettre preuve</button>
           </div>
-        `;
-        tList.appendChild(div);
-      });
+        </div>
+      `).join("");
 
-      // Render Plans
-      const pList = document.getElementById("plansList");
-      pList.innerHTML = "";
-      STATE.plans.forEach(p => {
-        const div = document.createElement("div");
-        div.className = "card";
-        div.innerHTML = `
+      // Packs
+      document.getElementById("plansList").innerHTML = STATE.plans.map(p => `
+        <div class="card">
           <div class="card-header">
             <div>
               <h3 class="card-title">${p.name}</h3>
@@ -887,117 +547,86 @@
             Engagement : <strong style="color:var(--ink);">${p.cost} HTG</strong> · Retour total après mission : <strong style="color:var(--emerald);">${p.totalReturn} HTG</strong>
           </div>
           <button class="btn btn-primary" onclick="activatePlan('${p.id}')">Activer ce pack (${p.cost} HTG)</button>
-        `;
-        pList.appendChild(div);
-      });
+        </div>
+      `).join("");
 
-      // Render History
+      // Historique
       const txEl = document.getElementById("txHistory");
-      if (!STATE.transactions.length) {
+      if (!u.transactions || !u.transactions.length) {
         txEl.innerHTML = `<p class="card-sub">Aucune opération enregistrée pour le moment.</p>`;
       } else {
-        txEl.innerHTML = STATE.transactions.map(tx => `
+        txEl.innerHTML = u.transactions.map(tx => `
           <div class="tx-item">
             <div>
               <div style="font-size:13.5px;font-weight:600;">${tx.label}</div>
               <div style="font-size:12px;color:var(--muted);">${tx.date} · Réf: ${tx.ref}</div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:13.5px;font-weight:700;">${tx.amount} HTG</div>
+              <div style="font-size:13.5px;font-weight:700;">${tx.amount > 0 ? '+' + tx.amount : tx.amount} HTG</div>
               <span class="status-pill pending">${tx.status}</span>
             </div>
           </div>
         `).join("");
       }
-
-      document.getElementById("profName").value = STATE.name;
-      document.getElementById("profPhone").value = STATE.phone;
     }
 
-    async function notifyBackend(endpoint, payload) {
-      try {
-        await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: STATE.userId, name: STATE.name, phone: STATE.phone, ...payload })
-        });
-      } catch (e) {}
-    }
-
-    function submitQuiz() {
-      if (STATE.quizAnswered) return showToast("Vous avez déjà répondu au quiz du jour.");
-      if (STATE.selectedQuizIndex === null) return showToast("Sélectionnez une réponse A, B, C ou D.");
-      STATE.quizAnswered = true;
-      if (STATE.selectedQuizIndex === STATE.quiz.correctIndex) {
-        STATE.pending += STATE.quiz.reward;
-        STATE.transactions.unshift({
-          label: "Quiz du jour validé",
-          amount: "+" + STATE.quiz.reward,
-          ref: STATE.quiz.id.toUpperCase(),
-          status: "Validation admin",
-          date: new Date().toLocaleDateString()
-        });
-        notifyBackend("/api/submit", { type: "quiz", reward: STATE.quiz.reward, detail: "Bonne réponse au quiz" });
-        showToast("Bonne réponse ! +" + STATE.quiz.reward + " HTG envoyés pour validation.");
-      } else {
-        showToast("Mauvaise réponse. Revenez demain pour le prochain quiz !");
+    async function postAction(payload) {
+      const res = await fetch("/api/submit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + STATE.token
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(data.error || "Opération impossible.");
+        return null;
       }
-      persist();
-      renderAll();
+      if (data.user) {
+        STATE.user = data.user;
+        renderAll();
+      }
+      return data;
+    }
+
+    async function submitQuiz() {
+      if (STATE.selectedQuizIndex === null) return showToast("Choisissez une option A, B, C ou D.");
+      const data = await postAction({ type: "quiz", selectedIndex: STATE.selectedQuizIndex });
+      if (!data) return;
+      showToast(data.correct ? "Bonne réponse ! Gain envoyé pour validation." : "Mauvaise réponse pour ce quiz.");
     }
 
     function openProofModal(taskId) {
       const task = STATE.tasks.find(x => x.id === taskId);
-      const sheet = document.getElementById("modalContent");
-      sheet.innerHTML = `
+      document.getElementById("modalContent").innerHTML = `
         <h3 class="card-title" style="margin-bottom:4px;">Soumettre une preuve</h3>
         <p class="card-sub" style="margin-bottom:14px;">${task.title} (+${task.reward} HTG)</p>
         <div class="field">
-          <label>Votre identifiant, lien ou détail de preuve</label>
-          <input class="input" id="proofInput" placeholder="Ex: @moncompte ou lien de partage" />
+          <label>Votre pseudo, lien ou détail de preuve</label>
+          <input class="input" id="proofInput" placeholder="Ex: @moncompte ou lien" />
         </div>
         <button class="btn btn-emerald" onclick="submitTaskProof('${task.id}')">Envoyer à l'administrateur</button>
       `;
       document.getElementById("modalBackdrop").classList.add("open");
     }
 
-    function submitTaskProof(taskId) {
-      const val = document.getElementById("proofInput").value.trim();
-      if (!val) return showToast("Veuillez entrer votre preuve.");
+    async function submitTaskProof(taskId) {
+      const proof = document.getElementById("proofInput").value.trim();
+      if (!proof) return showToast("Entrez votre preuve.");
       const task = STATE.tasks.find(x => x.id === taskId);
-      STATE.pending += task.reward;
-      STATE.transactions.unshift({
-        label: "Mission : " + task.title,
-        amount: "+" + task.reward,
-        ref: val.slice(0, 18),
-        status: "En attente admin",
-        date: new Date().toLocaleDateString()
-      });
-      notifyBackend("/api/submit", { type: "task", taskTitle: task.title, reward: task.reward, proof: val });
-      persist();
-      renderAll();
-      closeModal();
-      showToast("Preuve transmise sur Telegram pour validation.");
+      const data = await postAction({ type: "task", taskTitle: task.title, reward: task.reward, proof });
+      if (data) {
+        closeModal();
+        showToast("Preuve envoyée à l'administrateur.");
+      }
     }
 
-    function activatePlan(planId) {
+    async function activatePlan(planId) {
       const p = STATE.plans.find(x => x.id === planId);
-      if (STATE.balance < p.cost) {
-        return showToast(`Solde insuffisant (${p.cost} HTG requis). Déposez via NatCash.`);
-      }
-      STATE.balance -= p.cost;
-      STATE.activeTaskLocked = true;
-      STATE.transactions.unshift({
-        label: "Activation " + p.name,
-        amount: "-" + p.cost,
-        ref: p.id.toUpperCase(),
-        status: "Tâche en cours",
-        date: new Date().toLocaleDateString()
-      });
-      notifyBackend("/api/submit", { type: "plan", planName: p.name, cost: p.cost, totalReturn: p.totalReturn });
-      persist();
-      renderAll();
-      showToast("Pack activé ! Terminez la tâche associée pour débloquer le retrait.");
+      const data = await postAction({ type: "plan", planName: p.name, cost: p.cost, totalReturn: p.totalReturn });
+      if (data) showToast("Pack activé ! Terminez la tâche associée pour débloquer le retrait.");
     }
 
     function openModal(type) {
@@ -1005,7 +634,7 @@
       if (type === "deposit") {
         sheet.innerHTML = `
           <h3 class="card-title" style="margin-bottom:4px;">Dépôt NatCash</h3>
-          <p class="card-sub" style="margin-bottom:12px;">Envoyez le montant au numéro NatCash B2K Pay puis renseignez la référence ci-dessous.</p>
+          <p class="card-sub" style="margin-bottom:12px;">Transférez le montant au numéro NatCash officiel puis entrez l'ID de transaction.</p>
           <div class="alert-box alert-info">
             Numéro NatCash officiel : <strong>${STATE.merchantNatcash}</strong>
           </div>
@@ -1014,103 +643,84 @@
             <input class="input" type="number" id="depAmount" placeholder="Ex: 500" />
           </div>
           <div class="field">
-            <label>ID / Référence de transaction NatCash</label>
+            <label>ID / Référence NatCash</label>
             <input class="input" id="depRef" placeholder="Ex: NC98451204" />
           </div>
           <button class="btn btn-primary" onclick="submitDeposit()">Confirmer le dépôt</button>
         `;
       } else {
-        if (STATE.activeTaskLocked) {
-          return showToast("Retrait bloqué : terminez d'abord la tâche de votre pack actif.");
-        }
-        if (STATE.balance < 500) {
-          return showToast("Le minimum de retrait est de 500 HTG.");
-        }
+        if (STATE.user.activeTaskLocked) return showToast("Retrait bloqué : terminez la tâche de votre pack.");
+        if (STATE.user.balance < 500) return showToast("Minimum de retrait : 500 HTG.");
         sheet.innerHTML = `
           <h3 class="card-title" style="margin-bottom:4px;">Retrait NatCash</h3>
-          <p class="card-sub" style="margin-bottom:12px;">Disponible : ${STATE.balance} HTG · Minimum : 500 HTG</p>
+          <p class="card-sub" style="margin-bottom:12px;">Disponible : ${STATE.user.balance} HTG · Minimum : 500 HTG</p>
           <div class="field">
             <label>Montant à retirer (HTG)</label>
-            <input class="input" type="number" id="witAmount" value="${STATE.balance}" />
+            <input class="input" type="number" id="witAmount" value="${STATE.user.balance}" />
           </div>
           <div class="field">
-            <label>Numéro NatCash bénéficiaire (+509)</label>
-            <input class="input" id="witPhone" value="${STATE.phone}" placeholder="Ex: 4352-8461" />
+            <label>Numéro NatCash bénéficiaire</label>
+            <input class="input" id="witPhone" value="${STATE.user.phone}" />
           </div>
-          <button class="btn btn-emerald" onclick="submitWithdraw()">Envoyer la demande de retrait</button>
+          <button class="btn btn-emerald" onclick="submitWithdraw()">Demander le retrait</button>
         `;
       }
       document.getElementById("modalBackdrop").classList.add("open");
     }
 
-    function closeModal() {
-      document.getElementById("modalBackdrop").classList.remove("open");
-    }
+    function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); }
 
-    function submitDeposit() {
-      const amt = Number(document.getElementById("depAmount").value);
+    async function submitDeposit() {
+      const amount = Number(document.getElementById("depAmount").value);
       const ref = document.getElementById("depRef").value.trim();
-      if (!amt || amt < 50 || !ref) return showToast("Indiquez un montant valide et l'ID NatCash.");
-      STATE.pending += amt;
-      STATE.transactions.unshift({
-        label: "Dépôt NatCash",
-        amount: "+" + amt,
-        ref: ref,
-        status: "Vérification admin",
-        date: new Date().toLocaleDateString()
-      });
-      notifyBackend("/api/submit", { type: "deposit", amount: amt, ref: ref });
-      persist();
-      renderAll();
-      closeModal();
-      showToast("Dépôt envoyé à l'administrateur pour validation immédiate.");
-    }
-
-    function submitWithdraw() {
-      const amt = Number(document.getElementById("witAmount").value);
-      const phone = document.getElementById("witPhone").value.trim();
-      if (amt < 500 || amt > STATE.balance || !phone) {
-        return showToast("Vérifiez le montant (min. 500 HTG) et votre numéro NatCash.");
+      const data = await postAction({ type: "deposit", amount, ref });
+      if (data) {
+        closeModal();
+        showToast("Dépôt transmis à l'administrateur.");
       }
-      STATE.balance -= amt;
-      STATE.transactions.unshift({
-        label: "Retrait NatCash (" + phone + ")",
-        amount: "-" + amt,
-        ref: "WDR-" + Date.now().toString().slice(-5),
-        status: "Approbation admin",
-        date: new Date().toLocaleDateString()
-      });
-      notifyBackend("/api/submit", { type: "withdraw", amount: amt, phone: phone });
-      persist();
-      renderAll();
-      closeModal();
-      showToast("Demande de retrait de " + amt + " HTG transmise.");
     }
 
-    function saveProfile() {
-      STATE.name = document.getElementById("profName").value.trim();
-      STATE.phone = document.getElementById("profPhone").value.trim();
-      localStorage.setItem("b2k_name", STATE.name);
-      localStorage.setItem("b2k_phone", STATE.phone);
-      showToast("Profil mis à jour.");
+    async function submitWithdraw() {
+      const amount = Number(document.getElementById("witAmount").value);
+      const phone = document.getElementById("witPhone").value.trim();
+      const data = await postAction({ type: "withdraw", amount, phone });
+      if (data) {
+        closeModal();
+        showToast("Demande de retrait envoyée.");
+      }
     }
 
-    async function syncFromServer() {
+    async function boot() {
       try {
-        const res = await fetch("/api/state");
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data.announcement) STATE.announcement = data.announcement;
-        if (data.merchantNatcash) STATE.merchantNatcash = data.merchantNatcash;
-        if (data.quiz) STATE.quiz = data.quiz;
-        if (Array.isArray(data.tasks) && data.tasks.length) STATE.tasks = data.tasks;
-        renderAll();
+        const stRes = await fetch("/api/state");
+        if (stRes.ok) {
+          const st = await stRes.json();
+          STATE.announcement = st.announcement;
+          STATE.merchantNatcash = st.merchantNatcash;
+          STATE.quiz = st.quiz;
+          STATE.tasks = st.tasks;
+        }
       } catch (e) {}
+
+      if (STATE.token) {
+        try {
+          const meRes = await fetch("/api/me", {
+            headers: { "Authorization": "Bearer " + STATE.token }
+          });
+          const me = await meRes.json();
+          if (me.ok) {
+            STATE.user = me.user;
+            switchTab("home");
+          } else {
+            localStorage.removeItem("b2k_session_token");
+            STATE.token = "";
+          }
+        } catch (e) {}
+      }
+      renderAll();
     }
 
-    applyLang();
-    renderAll();
-    syncFromServer();
+    boot();
   </script>
 </body>
 </html>
