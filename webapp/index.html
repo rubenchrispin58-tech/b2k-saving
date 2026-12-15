@@ -19,6 +19,9 @@
       --emerald-border: #a7f3d0;
       --amber: #b45309;
       --amber-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
       --link: #2563eb;
       --radius: 14px;
       --shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
@@ -73,13 +76,8 @@
       border: 1px solid var(--border); margin-bottom: 10px;
     }
     .blue-link {
-      color: var(--link);
-      font-weight: 600;
-      font-size: 13px;
-      text-decoration: underline;
-      word-break: break-all;
-      display: inline-block;
-      margin: 6px 0 10px;
+      color: var(--link); font-weight: 600; font-size: 13px; text-decoration: underline;
+      word-break: break-all; display: inline-block; margin: 6px 0 10px;
     }
     .wallet-hero {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
@@ -104,7 +102,8 @@
       padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
       border: 1px solid transparent; cursor: pointer; font-family: inherit; text-decoration: none;
     }
-    .btn:active { opacity: 0.85; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:active:not(:disabled) { opacity: 0.85; }
     .btn-primary { background: var(--ink); color: #fff; }
     .btn-emerald { background: var(--emerald); color: #fff; }
     .btn-blue { background: var(--link); color: #fff; }
@@ -136,6 +135,10 @@
     .alert-box { padding: 11px 13px; border-radius: 10px; font-size: 12.5px; margin-bottom: 12px; border: 1px solid; }
     .alert-info { background: #f8fafc; border-color: var(--border); color: #334155; }
     .alert-offer { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+    .alert-danger-red {
+      background: var(--danger-soft); border-color: var(--danger-border);
+      color: var(--danger); font-weight: 700;
+    }
     .slide-track {
       width: 100%; height: 48px; background: #f3f4f6; border: 1px solid var(--border);
       border-radius: 999px; position: relative; padding: 4px; margin-top: 10px; user-select: none;
@@ -203,7 +206,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title" id="authHeading">Créer mon compte partenaire</h3>
-            <p class="card-sub">Votre nom de compte reste fixe après création et s'affiche sur vos opérations.</p>
+            <p class="card-sub">Bonus de 100 Goudes offert dès l'inscription · Nom verrouillé après création.</p>
           </div>
         </div>
         <div class="field" id="authNameWrap">
@@ -218,7 +221,7 @@
           <label>Mot de passe</label>
           <input class="input" type="password" id="authPassword" placeholder="Minimum 4 caractères" />
         </div>
-        <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">Créer mon compte</button>
+        <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">Créer mon compte (+100 HTG)</button>
         <button class="btn btn-outline" style="margin-top:8px;" id="authSwitchBtn" onclick="toggleAuthMode()">
           J'ai déjà un compte · Se connecter
         </button>
@@ -280,7 +283,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Packs Marchands VIP</h3>
-            <p class="card-sub">Ajoutez au panier, confirmez et glissez pour commander. Validation sous ~2h.</p>
+            <p class="card-sub">1 fois maximum par pack · Ajoutez au panier et glissez pour commander.</p>
           </div>
           <span class="status-pill">VIP</span>
         </div>
@@ -313,7 +316,7 @@
     <section id="view-plans" class="view">
       <div class="section-label">PROGRAMME VIP & PANIER</div>
       <div class="alert-box alert-info">
-        Ajoutez l'article au panier, confirmez votre commande puis glissez pour valider. Statut : <strong>VIP payé avec succès — attendez quelques minutes pour recevoir la tâche</strong> (validation admin sous ~2h).
+        Chaque pack VIP est disponible <strong>1 fois maximum</strong>. Ajoutez au panier, confirmez puis glissez pour commander (validation admin sous ~2h).
       </div>
       <div id="plansList"></div>
     </section>
@@ -325,7 +328,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Déposer via NatCash</h3>
-            <p class="card-sub">Numéro NatCash officiel : <strong>+509 4352-8461</strong> · Transcode (12 chiffres) + photo (Caméra ou Galerie).</p>
+            <p class="card-sub">Numéro NatCash officiel : <strong>+509 4352-8461</strong> · <span style="color:var(--danger);font-weight:700;">Minimum dépôt 150 Goudes</span>.</p>
           </div>
           <span class="natcash-badge">NatCash</span>
         </div>
@@ -367,9 +370,7 @@
       <div class="section-label">CONTACTER L'ADMINISTRATEUR</div>
       <div class="card">
         <h3 class="card-title" style="margin-bottom:4px;">Support Telegram B2K Pay</h3>
-        <p class="card-sub" style="margin-bottom:10px;">
-          Contact officiel (+509 4171 9673 · @b2k_pay) :[span_2](start_span)[span_2](end_span)
-        </p>
+        <p class="card-sub" style="margin-bottom:10px;">Contact officiel (+509 4171 9673 · @b2k_pay) :</p>
         <div style="margin-bottom:10px;">
           <a class="blue-link" id="tgProfileLink" href="https://t.me/b2k_pay" target="_blank" rel="noopener noreferrer">https://t.me/b2k_pay</a>
         </div>
@@ -414,6 +415,7 @@
       selectedQuizIndex: null,
       merchantNatcash: "+509 4352-8461",
       telegramUrl: "https://t.me/b2k_pay",
+      minDeposit: 150,
       announcement: "",
       quiz: null,
       tasks: [],
@@ -447,7 +449,7 @@
       const isReg = STATE.authMode === "register";
       document.getElementById("authHeading").textContent = isReg ? "Créer mon compte partenaire" : "Connexion à mon compte";
       document.getElementById("authNameWrap").style.display = isReg ? "block" : "none";
-      document.getElementById("authSubmitBtn").textContent = isReg ? "Créer mon compte" : "Se connecter";
+      document.getElementById("authSubmitBtn").textContent = isReg ? "Créer mon compte (+100 HTG)" : "Se connecter";
       document.getElementById("authSwitchBtn").textContent = isReg ? "J'ai déjà un compte · Se connecter" : "Nouveau membre · Créer un compte";
     }
 
@@ -468,7 +470,7 @@
       STATE.token = data.user.token;
       STATE.user = data.user;
       localStorage.setItem("b2k_session_token", STATE.token);
-      showToast("Connecté : " + data.user.name);
+      showToast(STATE.authMode === "register" ? "Compte créé ! Bonus de 100 HTG ajouté." : "Connecté : " + data.user.name);
       switchTab("home");
       renderAll();
     }
@@ -587,19 +589,26 @@
         `;
       }).join("");
 
-      document.getElementById("plansList").innerHTML = STATE.packs.map(p => `
-        <div class="card">
-          ${p.photo ? `<img src="${p.photo}" class="task-thumb" alt="${p.itemName}" />` : ""}
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">${p.name} — ${p.itemName}</h3>
-              <p class="card-sub">Prix : <strong>${p.cost} HTG</strong> · Profit : <strong style="color:var(--emerald);">+${p.profit} HTG</strong> (Retour : ${p.totalReturn} HTG)</p>
+      const doneSet = new Set((u.completedPacks || []).map(String));
+      document.getElementById("plansList").innerHTML = STATE.packs.map(p => {
+        const alreadyDone = doneSet.has(String(p.id));
+        return `
+          <div class="card">
+            ${p.photo ? `<img src="${p.photo}" class="task-thumb" alt="${p.itemName}" />` : ""}
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">${p.name} — ${p.itemName}</h3>
+                <p class="card-sub">Prix : <strong>${p.cost} HTG</strong> · Profit : <strong style="color:var(--emerald);">+${p.profit} HTG</strong> (Retour : ${p.totalReturn} HTG)</p>
+              </div>
+              <span class="reward-pill">+${p.profit} HTG</span>
             </div>
-            <span class="reward-pill">+${p.profit} HTG</span>
+            ${alreadyDone
+              ? `<button class="btn btn-outline" disabled>Déjà effectué (1 fois max)</button>`
+              : `<button class="btn btn-primary" onclick="openCartModal('${p.id}')">Ajouter au panier (${p.cost} HTG)</button>`
+            }
           </div>
-          <button class="btn btn-primary" onclick="openCartModal('${p.id}')">Ajouter au panier (${p.cost} HTG)</button>
-        </div>
-      `).join("");
+        `;
+      }).join("");
 
       const txEl = document.getElementById("txHistory");
       if (!u.transactions || !u.transactions.length) {
@@ -629,7 +638,7 @@
           Article : <strong>${p.itemName}</strong> · Montant : <strong>${p.cost} HTG</strong> · Profit prévu : <strong style="color:var(--emerald);">+${p.profit} HTG</strong>.
         </p>
         <div class="alert-box alert-info">
-          Veuillez confirmer que vous passez cette commande : glissez le bouton vert vers la droite pour envoyer la commande à l'administrateur (validation sous ~2h).
+          Veuillez confirmer que vous passez cette commande : glissez le bouton vert vers la droite pour envoyer la commande à l'administrateur (validation sous ~2h). Limite : 1 fois par pack.
         </div>
         <div class="slide-track" id="slideTrack">
           <div class="slide-hint">Glissez vers la droite pour commander →</div>
@@ -657,6 +666,7 @@
           thumb.style.transform = `translateX(${maxMove}px)`;
           const data = await postAction({
             type: "plan",
+            packId: pack.id,
             planName: pack.name,
             itemName: pack.itemName,
             cost: pack.cost,
@@ -789,11 +799,12 @@
       const sheet = document.getElementById("modalContent");
       if (type === "deposit") {
         sheet.innerHTML = `
-          <h3 class="card-title" style="margin-bottom:4px;">Dépôt NatCash</h3>
+          <h3 class="card-title" style="margin-bottom:6px;">Dépôt NatCash</h3>
+          <div class="alert-box alert-danger-red">Minimum dépôt 150 Goudes</div>
           <p class="card-sub" style="margin-bottom:12px;">Envoyez vers <strong>${STATE.merchantNatcash}</strong>, puis renseignez le transcode (12 chiffres) et la photo.</p>
           <div class="field">
             <label>Montant envoyé (HTG)</label>
-            <input class="input" type="number" id="depAmount" placeholder="Ex: 500" />
+            <input class="input" type="number" id="depAmount" placeholder="Ex: 150 ou 500" />
           </div>
           <div class="field">
             <label>Transcode NatCash (12 chiffres)</label>
@@ -837,7 +848,7 @@
       const data = await postAction({ type: "deposit", amount, transcode }, fileObj);
       if (data) {
         closeModal();
-        showToast("Dépôt (transcode + photo) envoyé à l'administrateur.");
+        showToast(data.belowMin ? "Envoyé (attention : sous le minimum de 150 Goudes)." : "Dépôt envoyé à l'administrateur.");
       }
     }
 
@@ -860,6 +871,7 @@
           STATE.announcement = st.announcement || "";
           STATE.merchantNatcash = st.merchantNatcash || "+509 4352-8461";
           STATE.telegramUrl = st.telegramUrl || "https://t.me/b2k_pay";
+          STATE.minDeposit = st.minDeposit || 150;
           STATE.quiz = st.quiz || null;
           STATE.tasks = st.tasks || [];
           STATE.packs = st.packs || [];
