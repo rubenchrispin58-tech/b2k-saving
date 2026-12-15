@@ -28,6 +28,7 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 PORT = int(os.getenv("PORT", "10000"))
 ADMIN_PIN = os.getenv("ADMIN_PIN", "b2k 2001").strip().lower()
 MERCHANT_NATCASH = "+509 4352-8461"
+TELEGRAM_ADMIN_URL = "https://t.me/b2k_pay"
 AUTO_VIP_THRESHOLD = 1000.0
 
 BASE_DIR = Path(__file__).parent
@@ -36,6 +37,9 @@ HTML_PATH = BASE_DIR / "webapp" / "index.html"
 
 bot: Bot | None = Bot(token=BOT_TOKEN) if BOT_TOKEN else None
 dp = Dispatcher()
+
+# État conversationnel par chat_id pour l'assistant admin (/quiz, /tache, /vip, /setphoto)
+ADMIN_WIZARDS: dict[int, dict] = {}
 
 
 # ───────────────────────────── Base de Données SQLite ─────────────────────────────
@@ -90,6 +94,17 @@ def init_db():
                 photo_b64 TEXT DEFAULT '',
                 active INTEGER DEFAULT 1
             );
+
+            CREATE TABLE IF NOT EXISTS vip_packs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                item_name TEXT NOT NULL,
+                cost REAL NOT NULL,
+                profit REAL NOT NULL,
+                total_return REAL NOT NULL,
+                photo_b64 TEXT DEFAULT '',
+                active INTEGER DEFAULT 1
+            );
             """
         )
 
@@ -104,6 +119,7 @@ def init_db():
         defaults = {
             "announcement": "Bienvenue sur B2K Pay — Dépôts NatCash avec transcode & photo · Retraits min. 500 HTG (~2h).",
             "merchant_natcash": MERCHANT_NATCASH,
+            "telegram_url": TELEGRAM_ADMIN_URL,
             "admin_chat_id": "",
             "quiz": json.dumps(
                 {
@@ -125,16 +141,39 @@ def init_db():
                 [
                     (
                         "S'abonner à une chaîne YouTube partenaire",
-                        "Abonnez-vous à la chaîne YouTube indiquée et envoyez la capture d'écran.",
+                        "Ouvrez le lien YouTube, abonnez-vous puis envoyez votre capture photo.",
                         15,
                         "https://youtube.com",
                         "",
                     ),
                     (
-                        "Suivre la page officielle & partager",
-                        "Suivez la page et soumettez votre capture de confirmation.",
-                        25,
-                        "https://t.me/b2k_ruben",
+                        "Suivre la vidéo / compte TikTok",
+                        "Ouvrez le lien TikTok, suivez / likez puis envoyez votre capture photo.",
+                        20,
+                        "https://www.tiktok.com",
+                        "",
+                    ),
+                ],
+            )
+
+        if conn.execute("SELECT COUNT(*) FROM vip_packs").fetchone()[0] == 0:
+            conn.executemany(
+                "INSERT INTO vip_packs (name, item_name, cost, profit, total_return, photo_b64) VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    (
+                        "Pack VIP Starter",
+                        "Montre Rolex Partner",
+                        500,
+                        300,
+                        800,
+                        "",
+                    ),
+                    (
+                        "Pack VIP Clavier",
+                        "Mini clavier 800 HTG",
+                        800,
+                        250,
+                        1050,
                         "",
                     ),
                 ],
@@ -223,7 +262,7 @@ def user_by_token(conn: sqlite3.Connection, token: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM users WHERE session_token = ?", (token,)).fetchone()
 
 
-# ───────────────────────────── Notifications Admin Telegram (Texte + Photo) ─────────────────────────────
+# ───────────────────────────── Notifications Admin Telegram ─────────────────────────────
 async def notify_admin(text: str, tx_id: int | None = None, photo_bytes: bytes | None = None, filename: str = "preuve.jpg"):
     if not bot:
         return
@@ -266,7 +305,9 @@ async def handle_health(request: web.Request):
 
 async def api_state(request: web.Request):
     with get_db() as conn:
-        rows = conn.execute("SELECT id, title, description, reward, link, photo_b64 FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
+        t_rows = conn.execute("SELECT id, title, description, reward, link, photo_b64 FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
+        v_rows = conn.execute("SELECT id, name, item_name, cost, profit, total_return, photo_b64 FROM vip_packs WHERE active = 1 ORDER BY id ASC").fetchall()
+
         tasks = [
             {
                 "id": str(r["id"]),
@@ -276,14 +317,32 @@ async def api_state(request: web.Request):
                 "link": r["link"],
                 "photo": r["photo_b64"] or "",
             }
-            for r in rows
+            for r in t_rows
         ]
+        packs = [
+            {
+                "id": str(r["id"]),
+                "name": r["name"],
+                "itemName": r["item_name"],
+                "cost": r["cost"],
+                "profit": r["profit"],
+                "totalReturn": r["total_return"],
+                "photo": r["photo_b64"] or "",
+            }
+            for r in v_rows
+        ]
+
+    raw_quiz = get_cfg("quiz", "")
+    quiz_data = json.loads(raw_quiz) if raw_quiz else None
+
     return web.json_response(
         {
             "announcement": get_cfg("announcement"),
             "merchantNatcash": get_cfg("merchant_natcash", MERCHANT_NATCASH),
-            "quiz": json.loads(get_cfg("quiz")),
+            "telegramUrl": get_cfg("telegram_url", TELEGRAM_ADMIN_URL),
+            "quiz": quiz_data,
             "tasks": tasks,
+            "packs": packs,
         }
     )
 
@@ -386,7 +445,10 @@ async def api_submit(request: web.Request):
         uid = user["id"]
 
         if op_type == "quiz":
-            quiz = json.loads(get_cfg("quiz"))
+            raw_quiz = get_cfg("quiz", "")
+            if not raw_quiz:
+                return web.json_response({"ok": False, "error": "Aucun quiz actif pour le moment."}, status=400)
+            quiz = json.loads(raw_quiz)
             if user["quiz_answered_id"] == quiz["id"]:
                 return web.json_response({"ok": False, "error": "Vous avez déjà répondu à ce quiz."}, status=400)
             chosen = int(data.get("selectedIndex", -1))
@@ -437,7 +499,7 @@ async def api_submit(request: web.Request):
             transcode = "".join(ch for ch in (data.get("transcode") or data.get("ref") or "") if ch.isalnum())
             if amount < 50 or len(transcode) < 6:
                 return web.json_response(
-                    {"ok": False, "error": "Montant (min. 50 HTG) et transcode NatCash (12 chiffres) requis."},
+                    {"ok": False, "error": "Montant (min. 50 HTG) et transcode NatCash requis."},
                     status=400,
                 )
             conn.execute("UPDATE users SET pending = pending + ? WHERE id = ?", (amount, uid))
@@ -458,8 +520,8 @@ async def api_submit(request: web.Request):
             return web.json_response({"ok": True, "user": updated})
 
         if op_type == "plan":
-            plan_name = (data.get("planName") or "Pack VIP 500 HTG").strip()
-            item_name = (data.get("itemName") or "Montre Rolex Partner").strip()
+            plan_name = (data.get("planName") or "Pack VIP").strip()
+            item_name = (data.get("itemName") or "Article VIP").strip()
             cost = float(data.get("cost", 500))
             total_return = float(data.get("totalReturn", 800))
             if float(user["balance"]) < cost:
@@ -485,7 +547,7 @@ async def api_submit(request: web.Request):
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"📦 #{user['name']} achète / active {plan_name}\n• Article : {item_name}\n• Montant : {cost:.0f} HTG → Retour prévu : {total_return:.0f} HTG\n• VIP payé avec succès — attente de la tâche à vérifier.",
+                    f"🛒 #{user['name']} a confirmé sa commande VIP\n• Pack : {plan_name}\n• Article panier : {item_name}\n• Montant : {cost:.0f} HTG → Profit + mise : {total_return:.0f} HTG\n• Validation admin prévue sous ~2h.",
                     tx_id=tx_id,
                 )
             )
@@ -530,7 +592,7 @@ async def api_submit(request: web.Request):
     return web.json_response({"ok": False, "error": "Action inconnue"}, status=400)
 
 
-# ───────────────────────────── Commandes Bot Telegram Admin ─────────────────────────────
+# ───────────────────────────── Assistant & Commandes Bot Telegram Admin ─────────────────────────────
 def is_authorized_admin(chat_id: int) -> bool:
     saved = get_cfg("admin_chat_id", "").strip()
     return bool(saved and str(chat_id) == saved)
@@ -557,14 +619,130 @@ async def cmd_admin(message: Message):
     set_cfg("admin_chat_id", str(message.chat.id))
     await message.answer(
         "✅ Accès Administrateur B2K Pay actif !\n\n"
-        "Commandes disponibles :\n"
-        "• `/membres` — Voir tous les inscrits et leur solde\n"
-        "• `/historique` — Voir les dépôts & retraits classés (Validés vs Non validés)\n"
-        "• `/tache Titre | Lien | GainHTG` — Publie une tâche (photo jointe acceptée)\n"
-        "• `/quiz Question | A | B | C | D | Bonne(1-4) | GainHTG`\n"
-        "• `/annonce Texte` — Met à jour la bannière du site",
+        "Assistant guidé :\n"
+        "• `/quiz` — Pose les questions étape par étape (question, 2 ou 4 choix, bonne réponse, gain, publication)\n"
+        "• `/tache` — Pose les questions étape par étape (type de tâche, lien optionnel, gain HTG)\n"
+        "• `/vip` — Crée un pack VIP étape par étape (article, prix, profit choisi)\n"
+        "• `/setphoto` — Associe une photo à une tâche ou un pack VIP\n\n"
+        "Gestion & suppression :\n"
+        "• `/deltache ID` — Supprime une tâche\n"
+        "• `/delquiz` — Supprime le quiz actif\n"
+        "• `/delannonce` — Efface l'annonce\n"
+        "• `/delvip ID` — Supprime un pack VIP\n"
+        "• `/membres` & `/historique` — Membres et transactions",
         parse_mode="Markdown",
     )
+
+
+@dp.message(Command("quiz"))
+async def start_quiz_wizard(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    ADMIN_WIZARDS[message.chat.id] = {"mode": "quiz", "step": "question", "data": {}}
+    await message.answer("🧠 Assistant Quiz : quel genre de question voulez-vous poser ? Écrivez la question.")
+
+
+@dp.message(Command("tache"))
+async def start_task_wizard(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    ADMIN_WIZARDS[message.chat.id] = {"mode": "task", "step": "kind", "data": {}}
+    await message.answer(
+        "📋 Assistant Tâche : quel est votre genre de tâche ?\n"
+        "(Ex: allez vous abonner sur YouTube, liker une vidéo TikTok, suivre une page...)"
+    )
+
+
+@dp.message(Command("vip"))
+async def start_vip_wizard(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    ADMIN_WIZARDS[message.chat.id] = {"mode": "vip", "step": "item", "data": {}}
+    await message.answer(
+        "🛒 Assistant VIP : quel genre de VIP / article voulez-vous proposer ?\n"
+        "(Ex: Mini clavier 800 HTG, Montre connectée...)"
+    )
+
+
+@dp.message(Command("setphoto"))
+async def start_photo_wizard(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    with get_db() as conn:
+        tasks = conn.execute("SELECT id, title FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
+        vips = conn.execute("SELECT id, name, item_name FROM vip_packs WHERE active = 1 ORDER BY id ASC").fetchall()
+
+    t_txt = "\n".join([f"• tâche {r['id']} : {r['title']}" for r in tasks]) or "Aucune"
+    v_txt = "\n".join([f"• vip {r['id']} : {r['name']} ({r['item_name']})" for r in vips]) or "Aucun"
+    ADMIN_WIZARDS[message.chat.id] = {"mode": "setphoto", "step": "target", "data": {}}
+    await message.answer(
+        "🖼️ Assistant Photo : à quel élément voulez-vous ajouter une photo ?\n"
+        "Répondez par `tache ID` ou `vip ID` (ex: `vip 2` ou `tache 1`).\n\n"
+        f"Tâches actives :\n{t_txt}\n\nPacks VIP actifs :\n{v_txt}",
+        parse_mode="Markdown",
+    )
+
+
+@dp.message(Command("deltache"))
+async def cmd_deltache(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    raw = (message.text or "")[len("/deltache") :].strip()
+    with get_db() as conn:
+        if not raw:
+            rows = conn.execute("SELECT id, title, reward FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
+            if not rows:
+                await message.answer("Aucune tâche active à supprimer.")
+                return
+            txt = "\n".join([f"• ID `{r['id']}` — {r['title']} (+{float(r['reward']):.0f} HTG)" for r in rows])
+            await message.answer(f"Envoyez `/deltache ID` pour supprimer :\n{txt}", parse_mode="Markdown")
+            return
+        try:
+            tid = int(raw)
+        except ValueError:
+            await message.answer("❌ ID invalide.")
+            return
+        conn.execute("UPDATE tasks SET active = 0 WHERE id = ?", (tid,))
+    await message.answer(f"🗑️ Tâche #{tid} supprimée du site.")
+
+
+@dp.message(Command("delquiz"))
+async def cmd_delquiz(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    set_cfg("quiz", "")
+    await message.answer("🗑️ Quiz supprimé du site.")
+
+
+@dp.message(Command("delannonce"))
+async def cmd_delannonce(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    set_cfg("announcement", "")
+    await message.answer("🗑️ Annonce supprimée du bandeau.")
+
+
+@dp.message(Command("delvip"))
+async def cmd_delvip(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    raw = (message.text or "")[len("/delvip") :].strip()
+    with get_db() as conn:
+        if not raw:
+            rows = conn.execute("SELECT id, name, item_name, cost, profit FROM vip_packs WHERE active = 1").fetchall()
+            if not rows:
+                await message.answer("Aucun pack VIP actif.")
+                return
+            txt = "\n".join([f"• ID `{r['id']}` — {r['name']} ({r['item_name']}, {float(r['cost']):.0f} HTG, profit +{float(r['profit']):.0f} HTG)" for r in rows])
+            await message.answer(f"Envoyez `/delvip ID` pour supprimer :\n{txt}", parse_mode="Markdown")
+            return
+        try:
+            vid = int(raw)
+        except ValueError:
+            await message.answer("❌ ID invalide.")
+            return
+        conn.execute("UPDATE vip_packs SET active = 0 WHERE id = ?", (vid,))
+    await message.answer(f"🗑️ Pack VIP #{vid} supprimé.")
 
 
 @dp.message(Command("membres"))
@@ -633,72 +811,195 @@ async def cmd_annonce(message: Message):
     await message.answer(f"📢 Annonce publiée :\n{txt}")
 
 
-@dp.message(Command("tache"))
-async def cmd_tache(message: Message):
+@dp.message()
+async def handle_wizard_messages(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
-    raw_text = (message.caption if message.photo else message.text) or ""
-    raw = raw_text[len("/tache") :].strip()
-    parts = [p.strip() for p in raw.split("|")]
-    if len(parts) < 3:
-        await message.answer(
-            "Usage (avec ou sans photo jointe) :\n`/tache S'abonner YouTube | https://youtube.com | 15`",
-            parse_mode="Markdown",
-        )
+    wiz = ADMIN_WIZARDS.get(message.chat.id)
+    if not wiz:
         return
 
-    title, link = parts[0], parts[1]
-    try:
-        reward = float(parts[2])
-    except ValueError:
-        reward = 15.0
+    txt = (message.text or message.caption or "").strip()
+    mode = wiz["mode"]
+    step = wiz["step"]
+    data = wiz["data"]
 
-    photo_b64 = ""
-    if message.photo and bot:
-        largest = message.photo[-1]
-        file_info = await bot.get_file(largest.file_id)
-        buf = await bot.download_file(file_info.file_path)
-        if buf:
-            photo_b64 = "data:image/jpeg;base64," + base64.b64encode(buf.read()).decode("ascii")
+    if mode == "quiz":
+        if step == "question":
+            data["question"] = txt
+            wiz["step"] = "count"
+            await message.answer("Combien de réponses voulez-vous mettre dans le quiz ? Répondez `2` (ex: Vrai / Faux) ou `4` (4 choix).", parse_mode="Markdown")
+            return
+        if step == "count":
+            cnt = 2 if txt.startswith("2") else 4
+            data["count"] = cnt
+            data["options"] = []
+            wiz["step"] = "option_1"
+            await message.answer(f"Écrivez la réponse n°1 (sur {cnt}) :")
+            return
+        if step.startswith("option_"):
+            idx = int(step.split("_")[1])
+            cnt = data["count"]
+            data["options"].append(txt)
+            if idx < cnt:
+                wiz["step"] = f"option_{idx + 1}"
+                await message.answer(f"Écrivez la réponse n°{idx + 1} (sur {cnt}) :")
+            else:
+                wiz["step"] = "correct"
+                opts_preview = "\n".join([f"{i + 1}. {o}" for i, o in enumerate(data["options"])])
+                await message.answer(f"Quelle est la réponse vraie ? Répondez avec le numéro (1 à {cnt}) :\n{opts_preview}")
+            return
+        if step == "correct":
+            try:
+                c_idx = max(0, min(data["count"] - 1, int(txt) - 1))
+            except ValueError:
+                c_idx = 0
+            data["correctIndex"] = c_idx
+            wiz["step"] = "reward"
+            await message.answer("Quel gain en HTG recevra la personne pour cette bonne réponse ? (Ex: 15)")
+            return
+        if step == "reward":
+            try:
+                rew = float("".join(ch for ch in txt if ch.isdigit() or ch == ".") or "15")
+            except ValueError:
+                rew = 15.0
+            data["reward"] = rew
+            wiz["step"] = "publish"
+            opts_preview = "\n".join([f"• {o}" for o in data["options"]])
+            await message.answer(
+                f"Récapitulatif du quiz :\n"
+                f"• Question : {data['question']}\n"
+                f"{opts_preview}\n"
+                f"• Bonne réponse : {data['options'][data['correctIndex']]}\n"
+                f"• Gain : +{rew:.0f} HTG\n\n"
+                f"Voulez-vous publier maintenant ? Répondez `oui` ou `non`.",
+                parse_mode="Markdown",
+            )
+            return
+        if step == "publish":
+            ADMIN_WIZARDS.pop(message.chat.id, None)
+            if txt.lower() in ("oui", "o", "yes", "publier"):
+                quiz_obj = {
+                    "id": f"q{int(time.time())}",
+                    "question": data["question"],
+                    "options": data["options"],
+                    "correctIndex": data["correctIndex"],
+                    "reward": data["reward"],
+                }
+                set_cfg("quiz", json.dumps(quiz_obj, ensure_ascii=False))
+                await message.answer("✅ Quiz publié sur le site !")
+            else:
+                await message.answer("❌ Publication annulée.")
+            return
 
-    with get_db() as conn:
-        conn.execute(
-            "INSERT INTO tasks (title, description, reward, link, photo_b64) VALUES (?, ?, ?, ?, ?)",
-            (title, "Faites la mission demandée puis envoyez votre capture photo.", reward, link, photo_b64),
-        )
-    await message.answer(f"✅ Tâche ajoutée sur le site :\n• {title}\n• Récompense : +{reward:.0f} HTG")
+    if mode == "task":
+        if step == "kind":
+            data["title"] = txt
+            wiz["step"] = "need_link"
+            await message.answer(
+                "Voulez-vous ajouter un lien (YouTube, TikTok, page...) pour cette tâche ?\n"
+                "Collez le lien ou répondez `non` si aucun lien n'est nécessaire."
+            )
+            return
+        if step == "need_link":
+            if txt.lower() in ("non", "no", "aucun", "sans"):
+                data["link"] = ""
+                wiz["step"] = "reward"
+                await message.answer("Combien d'argent (en HTG) voulez-vous donner pour cette tâche ? (Ex: 15)")
+            else:
+                data["link"] = txt
+                wiz["step"] = "reward"
+                await message.answer("Combien d'argent (en HTG) voulez-vous donner pour cette tâche ? (Ex: 15)")
+            return
+        if step == "reward":
+            try:
+                rew = float("".join(ch for ch in txt if ch.isdigit() or ch == ".") or "15")
+            except ValueError:
+                rew = 15.0
+            ADMIN_WIZARDS.pop(message.chat.id, None)
+            with get_db() as conn:
+                conn.execute(
+                    "INSERT INTO tasks (title, description, reward, link, photo_b64) VALUES (?, ?, ?, ?, ?)",
+                    (
+                        data["title"],
+                        "Effectuez l'action demandée puis envoyez votre capture photo.",
+                        rew,
+                        data.get("link") or "",
+                        "",
+                    ),
+                )
+            await message.answer(f"✅ Tâche publiée sur le site :\n• {data['title']}\n• Gain : +{rew:.0f} HTG")
+            return
 
+    if mode == "vip":
+        if step == "item":
+            data["item_name"] = txt
+            data["name"] = f"VIP · {txt}"
+            wiz["step"] = "cost"
+            await message.answer("Quel est le prix / mise du pack VIP en HTG ? (Ex: 800)")
+            return
+        if step == "cost":
+            try:
+                cost = float("".join(ch for ch in txt if ch.isdigit() or ch == ".") or "800")
+            except ValueError:
+                cost = 800.0
+            data["cost"] = cost
+            wiz["step"] = "profit"
+            await message.answer("Quel profit en HTG voulez-vous donner à la personne après validation ? (Ex: 250 ou 300)")
+            return
+        if step == "profit":
+            try:
+                profit = float("".join(ch for ch in txt if ch.isdigit() or ch == ".") or "250")
+            except ValueError:
+                profit = 250.0
+            total_ret = float(data["cost"]) + profit
+            ADMIN_WIZARDS.pop(message.chat.id, None)
+            with get_db() as conn:
+                conn.execute(
+                    "INSERT INTO vip_packs (name, item_name, cost, profit, total_return, photo_b64) VALUES (?, ?, ?, ?, ?, ?)",
+                    (data["name"], data["item_name"], float(data["cost"]), profit, total_ret, ""),
+                )
+            await message.answer(
+                f"✅ Pack VIP créé :\n"
+                f"• Article : {data['item_name']}\n"
+                f"• Mise : {float(data['cost']):.0f} HTG\n"
+                f"• Profit : +{profit:.0f} HTG (Total retour : {total_ret:.0f} HTG)"
+            )
+            return
 
-@dp.message(Command("quiz"))
-async def cmd_quiz(message: Message):
-    if not is_authorized_admin(message.chat.id):
-        return
-    raw = (message.text or "")[len("/quiz") :].strip()
-    parts = [p.strip() for p in raw.split("|")]
-    if len(parts) < 7:
-        await message.answer(
-            "Usage :\n`/quiz Question ? | Choix 1 | Choix 2 | Choix 3 | Choix 4 | 2 | 15`",
-            parse_mode="Markdown",
-        )
-        return
-    question = parts[0]
-    options = parts[1:5]
-    try:
-        correct_idx = max(0, min(3, int(parts[5]) - 1))
-        reward = float(parts[6])
-    except ValueError:
-        await message.answer("❌ Vérifiez le numéro de la bonne réponse (1 à 4) et le gain.")
-        return
-
-    quiz_obj = {
-        "id": f"q{int(time.time())}",
-        "question": question,
-        "options": options,
-        "correctIndex": correct_idx,
-        "reward": reward,
-    }
-    set_cfg("quiz", json.dumps(quiz_obj, ensure_ascii=False))
-    await message.answer(f"✅ Quiz du jour mis à jour (+{reward:.0f} HTG) !")
+    if mode == "setphoto":
+        if step == "target":
+            parts = txt.lower().split()
+            if len(parts) < 2 or parts[0] not in ("tache", "tâche", "vip"):
+                await message.answer("Répondez par `tache ID` ou `vip ID` (ex: `vip 2`).", parse_mode="Markdown")
+                return
+            try:
+                target_id = int(parts[1])
+            except ValueError:
+                await message.answer("❌ ID invalide.")
+                return
+            data["kind"] = "vip" if parts[0] == "vip" else "task"
+            data["target_id"] = target_id
+            wiz["step"] = "photo"
+            await message.answer("Envoyez maintenant la photo à enregistrer.")
+            return
+        if step == "photo":
+            if not message.photo or not bot:
+                await message.answer("Veuillez envoyer une image / photo.")
+                return
+            largest = message.photo[-1]
+            file_info = await bot.get_file(largest.file_id)
+            buf = await bot.download_file(file_info.file_path)
+            photo_b64 = ""
+            if buf:
+                photo_b64 = "data:image/jpeg;base64," + base64.b64encode(buf.read()).decode("ascii")
+            ADMIN_WIZARDS.pop(message.chat.id, None)
+            with get_db() as conn:
+                if data["kind"] == "vip":
+                    conn.execute("UPDATE vip_packs SET photo_b64 = ? WHERE id = ?", (photo_b64, data["target_id"]))
+                else:
+                    conn.execute("UPDATE tasks SET photo_b64 = ? WHERE id = ?", (photo_b64, data["target_id"]))
+            await message.answer(f"✅ Photo enregistrée pour {data['kind']} #{data['target_id']} !")
 
 
 @dp.callback_query(F.data.startswith("adm:"))
