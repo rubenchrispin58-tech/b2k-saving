@@ -32,29 +32,18 @@
       line-height: 1.45;
     }
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      position: sticky; top: 0; z-index: 40; background: var(--surface);
+      border-bottom: 1px solid var(--border); padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.02em; }
     .brand-mark {
       width: 32px; height: 32px; border-radius: 8px; background: var(--ink); color: #fff;
       display: grid; place-items: center; font-size: 13px; font-weight: 700;
     }
-    .top-actions { display: flex; align-items: center; gap: 8px; }
     .pill-balance {
       background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border);
       padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
-    }
-    .lang-btn {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
-      padding: 6px 9px; font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer;
     }
     .notice-bar {
       background: #111827; color: #f9fafb; font-size: 12.5px; padding: 9px 16px;
@@ -78,6 +67,10 @@
     .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
     .card-title { font-size: 15px; font-weight: 600; margin: 0; }
     .card-sub { font-size: 13px; color: var(--muted); margin: 3px 0 0; }
+    .task-thumb {
+      width: 100%; max-height: 190px; object-fit: cover; border-radius: 10px;
+      border: 1px solid var(--border); margin-bottom: 10px;
+    }
     .wallet-hero {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 18px; box-shadow: var(--shadow);
@@ -166,29 +159,26 @@
       <div class="brand-mark">B2K</div>
       <span>B2K Pay</span>
     </div>
-    <div class="top-actions">
-      <div class="pill-balance" id="topBalance">0 HTG</div>
-      <button class="lang-btn" id="langToggle" onclick="toggleLang()">FR → HT</button>
-    </div>
+    <div class="pill-balance" id="topBalance">0 HTG</div>
   </header>
 
   <div class="notice-bar">
     <span class="notice-tag">INFO</span>
-    <span id="announcementText" style="flex:1;">Bienvenue sur B2K Pay — Dépôts et retraits vérifiés via NatCash (Min. 500 HTG).</span>
+    <span id="announcementText" style="flex:1;">Bienvenue sur B2K Pay — Dépôts NatCash avec transcode & photo · Retraits min. 500 HTG (~2h).</span>
   </div>
 
   <div class="toast" id="toast"></div>
 
   <main class="container">
 
-    <!-- ÉCRAN DE CONNEXION / INSCRIPTION SERVEUR -->
+    <!-- CONNEXION / INSCRIPTION -->
     <section id="view-auth" class="view">
       <div class="section-label">ACCÈS SÉCURISÉ B2K PAY</div>
       <div class="card">
         <div class="card-header">
           <div>
             <h3 class="card-title" id="authHeading">Créer mon compte partenaire</h3>
-            <p class="card-sub">Vos données et votre solde sont sauvegardés sur le serveur et accessibles depuis n'importe quel téléphone.</p>
+            <p class="card-sub">Connectez-vous avec votre numéro NatCash et votre mot de passe.</p>
           </div>
         </div>
         <div class="field" id="authNameWrap">
@@ -251,8 +241,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">Quiz du jour & Micro-tâches</h3>
-            <p class="card-sub">Complétez les actions vérifiées pour gagner entre 5 et 50 HTG par mission.</p>
+            <h3 class="card-title">Missions avec capture photo & Quiz</h3>
+            <p class="card-sub">Abonnements YouTube, suivis et quiz : envoyez votre capture photo pour validation.</p>
           </div>
           <span class="reward-pill">+5 à +50 HTG</span>
         </div>
@@ -263,7 +253,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Packs Marchands & Commissions</h3>
-            <p class="card-sub">Activez un pack partenaire, validez la commande associée et débloquez votre commission.</p>
+            <p class="card-sub">Activez un pack partenaire et terminez la mission associée pour débloquer le retrait.</p>
           </div>
           <span class="status-pill">VIP</span>
         </div>
@@ -278,7 +268,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title" id="quizQuestion">Chargement du quiz...</h3>
-            <p class="card-sub">Choisissez la bonne réponse pour créditer votre solde après validation.</p>
+            <p class="card-sub">Choisissez la bonne réponse puis validez.</p>
           </div>
           <span class="reward-pill" id="quizReward">+15 HTG</span>
         </div>
@@ -290,11 +280,11 @@
       <div id="tasksList"></div>
     </section>
 
-    <!-- 3. PACKS VIP / COMMISSIONS -->
+    <!-- 3. PACKS VIP -->
     <section id="view-plans" class="view">
       <div class="section-label">PROGRAMME PARTENAIRE E-COMMERCE</div>
       <div class="alert-box alert-info">
-        Fonctionnement : choisissez un pack, effectuez l'action marchande demandée puis soumettez la preuve. Le retrait reste verrouillé tant que la mission du pack n'est pas complétée.
+        Fonctionnement : choisissez un pack, effectuez la mission demandée et soumettez la preuve. Le retrait reste verrouillé tant que la tâche du pack n'est pas terminée.
       </div>
       <div id="plansList"></div>
     </section>
@@ -306,7 +296,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Déposer via NatCash</h3>
-            <p class="card-sub">Numéro marchand officiel : <strong>+509 4352-8461</strong></p>
+            <p class="card-sub">Numéro NatCash officiel : <strong>+509 4352-8461</strong> · Transcode (12 chiffres) + photo requis.</p>
           </div>
           <span class="natcash-badge">NatCash</span>
         </div>
@@ -317,7 +307,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Retirer vers NatCash</h3>
-            <p class="card-sub">Minimum : 500 HTG · Toutes les tâches actives doivent être terminées.</p>
+            <p class="card-sub">Minimum : 500 HTG · Nom du titulaire & numéro requis · Délai estimé : ~2 heures.</p>
           </div>
           <span class="status-pill">Min. 500 HTG</span>
         </div>
@@ -330,34 +320,18 @@
       </div>
     </section>
 
-    <!-- 5. PROFIL & SUPPORT -->
+    <!-- 5. PROFIL -->
     <section id="view-profile" class="view">
-      <div class="section-label">COMPTE ENREGISTRÉ SUR LE SERVEUR</div>
+      <div class="section-label">COMPTE PARTENAIRE</div>
       <div class="card">
         <div class="card-header">
           <div>
             <h3 class="card-title" id="profDisplayName">-</h3>
             <p class="card-sub" id="profDisplayPhone">-</p>
           </div>
-          <span class="reward-pill">Synchronisé</span>
+          <span class="reward-pill">Actif</span>
         </div>
-        <p class="card-sub" style="margin-bottom:12px;">
-          Votre session reste active sur cet appareil. En cas de changement de téléphone, connectez-vous simplement avec votre numéro NatCash et votre mot de passe.
-        </p>
-        <button class="btn btn-outline" onclick="logoutUser()">Se déconnecter de cet appareil</button>
-      </div>
-
-      <div class="section-label">SUPPORT & CONFORMITÉ</div>
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3 class="card-title">Assistance B2K Pay</h3>
-            <p class="card-sub">Vérification des dépôts NatCash, litiges de tâches et approbation des retraits.</p>
-          </div>
-        </div>
-        <a href="https://t.me/b2k_ruben" target="_blank" style="text-decoration:none;">
-          <button class="btn btn-outline">Contacter l'administrateur sur Telegram</button>
-        </a>
+        <button class="btn btn-outline" onclick="logoutUser()">Se déconnecter</button>
       </div>
     </section>
 
@@ -397,11 +371,11 @@
       user: null,
       selectedQuizIndex: null,
       merchantNatcash: "+509 4352-8461",
-      announcement: "Bienvenue sur B2K Pay — Dépôts et retraits vérifiés via NatCash (Min. 500 HTG).",
+      announcement: "Bienvenue sur B2K Pay — Dépôts NatCash avec transcode & photo · Retraits min. 500 HTG (~2h).",
       quiz: { id: "q1", question: "", options: [], correctIndex: 2, reward: 15 },
       tasks: [],
       plans: [
-        { id: "p1", name: "Pack Starter Marchand", cost: 500, commission: 150, totalReturn: 650, task: "Valider 1 commande partenaire et soumettre le reçu." },
+        { id: "p1", name: "Pack Starter Marchand", cost: 500, commission: 150, totalReturn: 650, task: "Valider 1 commande partenaire et soumettre la preuve." },
         { id: "p2", name: "Pack Business Pro", cost: 1000, commission: 300, totalReturn: 1300, task: "Valider 2 commandes produits partenaires et soumettre les preuves." }
       ]
     };
@@ -410,7 +384,7 @@
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.style.display = "block";
-      setTimeout(() => { el.style.display = "none"; }, 3200);
+      setTimeout(() => { el.style.display = "none"; }, 3600);
     }
 
     function toggleAuthMode() {
@@ -496,11 +470,10 @@
         lockEl.textContent = `Il vous manque ${500 - u.balance} HTG pour atteindre le seuil de retrait (500 HTG).`;
         lockEl.style.color = "var(--muted)";
       } else {
-        lockEl.textContent = "✅ Seuil atteint : vous pouvez demander un retrait NatCash.";
+        lockEl.textContent = "✅ Seuil atteint : retrait NatCash disponible (délai estimé ~2h).";
         lockEl.style.color = "var(--emerald)";
       }
 
-      // Quiz
       document.getElementById("quizQuestion").textContent = STATE.quiz.question;
       document.getElementById("quizReward").textContent = "+" + STATE.quiz.reward + " HTG";
       const qOpts = document.getElementById("quizOptions");
@@ -513,10 +486,9 @@
         qOpts.appendChild(btn);
       });
 
-      // Tâches
-      const tList = document.getElementById("tasksList");
-      tList.innerHTML = STATE.tasks.map(t => `
+      document.getElementById("tasksList").innerHTML = STATE.tasks.map(t => `
         <div class="card">
+          ${t.photo ? `<img src="${t.photo}" class="task-thumb" alt="Aperçu tâche" />` : ""}
           <div class="card-header">
             <div>
               <h3 class="card-title">${t.title}</h3>
@@ -525,15 +497,14 @@
             <span class="reward-pill">+${t.reward} HTG</span>
           </div>
           <div class="btn-grid">
-            <a href="${t.link}" target="${t.link.startsWith('http') ? '_blank' : '_self'}" style="text-decoration:none;">
+            <a href="${t.link}" target="_blank" style="text-decoration:none;">
               <button class="btn btn-outline">Ouvrir le lien</button>
             </a>
-            <button class="btn btn-primary" onclick="openProofModal('${t.id}')">Soumettre preuve</button>
+            <button class="btn btn-primary" onclick="openProofModal('${t.id}')">Envoyer photo preuve</button>
           </div>
         </div>
       `).join("");
 
-      // Packs
       document.getElementById("plansList").innerHTML = STATE.plans.map(p => `
         <div class="card">
           <div class="card-header">
@@ -550,7 +521,6 @@
         </div>
       `).join("");
 
-      // Historique
       const txEl = document.getElementById("txHistory");
       if (!u.transactions || !u.transactions.length) {
         txEl.innerHTML = `<p class="card-sub">Aucune opération enregistrée pour le moment.</p>`;
@@ -570,15 +540,27 @@
       }
     }
 
-    async function postAction(payload) {
-      const res = await fetch("/api/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + STATE.token
-        },
-        body: JSON.stringify(payload)
-      });
+    async function postAction(payload, fileObj = null) {
+      let res;
+      if (fileObj) {
+        const fd = new FormData();
+        Object.entries(payload).forEach(([k, v]) => fd.append(k, String(v)));
+        fd.append("photo", fileObj, fileObj.name || "photo.jpg");
+        res = await fetch("/api/submit", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + STATE.token },
+          body: fd
+        });
+      } else {
+        res = await fetch("/api/submit", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + STATE.token
+          },
+          body: JSON.stringify(payload)
+        });
+      }
       const data = await res.json();
       if (!data.ok) {
         showToast(data.error || "Opération impossible.");
@@ -595,31 +577,37 @@
       if (STATE.selectedQuizIndex === null) return showToast("Choisissez une option A, B, C ou D.");
       const data = await postAction({ type: "quiz", selectedIndex: STATE.selectedQuizIndex });
       if (!data) return;
-      showToast(data.correct ? "Bonne réponse ! Gain envoyé pour validation." : "Mauvaise réponse pour ce quiz.");
+      showToast(data.correct ? "Bonne réponse ! Envoyé pour validation." : "Mauvaise réponse pour ce quiz.");
     }
 
     function openProofModal(taskId) {
       const task = STATE.tasks.find(x => x.id === taskId);
       document.getElementById("modalContent").innerHTML = `
-        <h3 class="card-title" style="margin-bottom:4px;">Soumettre une preuve</h3>
-        <p class="card-sub" style="margin-bottom:14px;">${task.title} (+${task.reward} HTG)</p>
+        <h3 class="card-title" style="margin-bottom:4px;">Preuve de tâche (Photo)</h3>
+        <p class="card-sub" style="margin-bottom:12px;">${task.title} (+${task.reward} HTG)</p>
         <div class="field">
-          <label>Votre pseudo, lien ou détail de preuve</label>
-          <input class="input" id="proofInput" placeholder="Ex: @moncompte ou lien" />
+          <label>Prendre ou choisir une photo de capture</label>
+          <input class="input" type="file" accept="image/*" capture="environment" id="taskPhotoInput" />
         </div>
-        <button class="btn btn-emerald" onclick="submitTaskProof('${task.id}')">Envoyer à l'administrateur</button>
+        <div class="field">
+          <label>Pseudo / Note (optionnel)</label>
+          <input class="input" id="proofNoteInput" placeholder="Ex: Abonné avec @monpseudo" />
+        </div>
+        <button class="btn btn-emerald" onclick="submitTaskProof('${task.id}')">Envoyer la tâche en cours à l'admin</button>
       `;
       document.getElementById("modalBackdrop").classList.add("open");
     }
 
     async function submitTaskProof(taskId) {
-      const proof = document.getElementById("proofInput").value.trim();
-      if (!proof) return showToast("Entrez votre preuve.");
+      const fileInput = document.getElementById("taskPhotoInput");
+      const fileObj = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      const proof = document.getElementById("proofNoteInput").value.trim() || "Capture photo jointe";
+      if (!fileObj) return showToast("Ajoutez ou prenez une photo de preuve.");
       const task = STATE.tasks.find(x => x.id === taskId);
-      const data = await postAction({ type: "task", taskTitle: task.title, reward: task.reward, proof });
+      const data = await postAction({ type: "task", taskTitle: task.title, reward: task.reward, proof }, fileObj);
       if (data) {
         closeModal();
-        showToast("Preuve envoyée à l'administrateur.");
+        showToast("Tâche en cours : photo envoyée à l'administrateur.");
       }
     }
 
@@ -634,35 +622,40 @@
       if (type === "deposit") {
         sheet.innerHTML = `
           <h3 class="card-title" style="margin-bottom:4px;">Dépôt NatCash</h3>
-          <p class="card-sub" style="margin-bottom:12px;">Transférez le montant au numéro NatCash officiel puis entrez l'ID de transaction.</p>
-          <div class="alert-box alert-info">
-            Numéro NatCash officiel : <strong>${STATE.merchantNatcash}</strong>
-          </div>
+          <p class="card-sub" style="margin-bottom:12px;">Envoyez vers <strong>${STATE.merchantNatcash}</strong>, puis renseignez le transcode (12 chiffres) et la photo.</p>
           <div class="field">
             <label>Montant envoyé (HTG)</label>
             <input class="input" type="number" id="depAmount" placeholder="Ex: 500" />
           </div>
           <div class="field">
-            <label>ID / Référence NatCash</label>
-            <input class="input" id="depRef" placeholder="Ex: NC98451204" />
+            <label>Transcode NatCash (12 chiffres)</label>
+            <input class="input" id="depTranscode" placeholder="Ex: 123456789012" />
           </div>
-          <button class="btn btn-primary" onclick="submitDeposit()">Confirmer le dépôt</button>
+          <div class="field">
+            <label>Photo de confirmation (Caméra ou Galerie)</label>
+            <input class="input" type="file" accept="image/*" capture="environment" id="depPhoto" />
+          </div>
+          <button class="btn btn-primary" onclick="submitDeposit()">Envoyer le dépôt pour validation</button>
         `;
       } else {
         if (STATE.user.activeTaskLocked) return showToast("Retrait bloqué : terminez la tâche de votre pack.");
         if (STATE.user.balance < 500) return showToast("Minimum de retrait : 500 HTG.");
         sheet.innerHTML = `
           <h3 class="card-title" style="margin-bottom:4px;">Retrait NatCash</h3>
-          <p class="card-sub" style="margin-bottom:12px;">Disponible : ${STATE.user.balance} HTG · Minimum : 500 HTG</p>
+          <p class="card-sub" style="margin-bottom:12px;">Disponible : ${STATE.user.balance} HTG · Minimum : 500 HTG · Délai estimé : ~2 heures.</p>
+          <div class="field">
+            <label>Nom complet du titulaire NatCash</label>
+            <input class="input" id="witHolder" placeholder="Ex: Jean Baptiste" />
+          </div>
+          <div class="field">
+            <label>Numéro NatCash bénéficiaire (8 chiffres)</label>
+            <input class="input" id="witPhone" value="${STATE.user.phone}" placeholder="Ex: 43528461" />
+          </div>
           <div class="field">
             <label>Montant à retirer (HTG)</label>
             <input class="input" type="number" id="witAmount" value="${STATE.user.balance}" />
           </div>
-          <div class="field">
-            <label>Numéro NatCash bénéficiaire</label>
-            <input class="input" id="witPhone" value="${STATE.user.phone}" />
-          </div>
-          <button class="btn btn-emerald" onclick="submitWithdraw()">Demander le retrait</button>
+          <button class="btn btn-emerald" onclick="submitWithdraw()">Envoyer la demande (~2h de traitement)</button>
         `;
       }
       document.getElementById("modalBackdrop").classList.add("open");
@@ -672,21 +665,25 @@
 
     async function submitDeposit() {
       const amount = Number(document.getElementById("depAmount").value);
-      const ref = document.getElementById("depRef").value.trim();
-      const data = await postAction({ type: "deposit", amount, ref });
+      const transcode = document.getElementById("depTranscode").value.trim();
+      const fileInput = document.getElementById("depPhoto");
+      const fileObj = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      if (!fileObj) return showToast("Ajoutez ou prenez la photo de votre envoi NatCash.");
+      const data = await postAction({ type: "deposit", amount, transcode }, fileObj);
       if (data) {
         closeModal();
-        showToast("Dépôt transmis à l'administrateur.");
+        showToast("Dépôt (transcode + photo) envoyé à l'administrateur.");
       }
     }
 
     async function submitWithdraw() {
-      const amount = Number(document.getElementById("witAmount").value);
+      const holderName = document.getElementById("witHolder").value.trim();
       const phone = document.getElementById("witPhone").value.trim();
-      const data = await postAction({ type: "withdraw", amount, phone });
+      const amount = Number(document.getElementById("witAmount").value);
+      const data = await postAction({ type: "withdraw", holderName, phone, amount });
       if (data) {
         closeModal();
-        showToast("Demande de retrait envoyée.");
+        showToast("Demande envoyée : votre retrait prendra à peu près 2 heures après approbation admin.");
       }
     }
 
