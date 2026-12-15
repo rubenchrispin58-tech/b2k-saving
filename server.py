@@ -21,15 +21,20 @@ from aiogram.types import (
     Message,
 )
 
+try:
+    import psycopg
+except ImportError:
+    psycopg = None
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 log = logging.getLogger("b2k_pay_server")
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 PORT = int(os.getenv("PORT", "10000"))
 ADMIN_PIN = os.getenv("ADMIN_PIN", "b2k 2001").strip().lower()
 MAX_ADMINS = 2
 
-# Optionnel : tu peux renseigner jusqu'à 2 IDs séparés par une virgule dans l'environnement (ex: "123456789,987654321")
 ENV_ALLOWED_ADMINS = [
     x.strip() for x in os.getenv("ALLOWED_ADMIN_IDS", "").split(",") if x.strip().isdigit()
 ][:MAX_ADMINS]
@@ -50,86 +55,169 @@ dp = Dispatcher()
 ADMIN_WIZARDS: dict[int, dict] = {}
 
 
-# ───────────────────────────── Base de Données SQLite ─────────────────────────────
-def get_db() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+# ───────────────────────────── Base de Données (PostgreSQL + SQLite) ─────────────────────────────
+class DBConn:
+    def __init__(self, raw_conn, is_pg: bool):
+        self.raw = raw_conn
+        self.is_pg = is_pg
+
+    def _sql(self, query: str) -> str:
+        return query.replace("?", "%s") if self.is_pg else query
+
+    def execute(self, query: str, params: tuple = ()):
+        cur = self.raw.cursor()
+        cur.execute(self._sql(query), params)
+        return cur
+
+    def executemany(self, query: str, seq_of_params):
+        cur = self.raw.cursor()
+        sql = self._sql(query)
+        for params in seq_of_params:
+            cur.execute(sql, params)
+        return cur
+
+    def commit(self):
+        self.raw.commit()
+
+    def close(self):
+        try:
+            self.raw.close()
+        except Exception:
+            pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is None:
+            self.commit()
+        else:
+            try:
+                self.raw.rollback()
+            except Exception:
+                pass
+        self.close()
+
+
+def _row_to_dict(cursor, row):
+    if row is None:
+        return None
+    if isinstance(row, sqlite3.Row):
+        return dict(row)
+    cols = [d[0] for d in cursor.description]
+    return dict(zip(cols, row))
+
+
+def fetch_one(conn: DBConn, query: str, params: tuple = ()) -> dict | None:
+    cur = conn.execute(query, params)
+    row = cur.fetchone()
+    return _row_to_dict(cur, row)
+
+
+def fetch_all(conn: DBConn, query: str, params: tuple = ()) -> list[dict]:
+    cur = conn.execute(query, params)
+    rows = cur.fetchall()
+    return [_row_to_dict(cur, r) for r in rows]
+
+
+def insert_and_get_id(conn: DBConn, query: str, params: tuple = ()) -> int:
+    if conn.is_pg:
+        sql = self._pg_returning(query)
+        cur = conn.execute(sql, params)
+        row = cur.fetchone()
+        return int(row[0]) if row else 0
+    cur = conn.execute(query, params)
+    return int(cur.lastrowid)
+
+
+def _pg_returning(query: str) -> str:
+    q = query.strip().rstrip(";")
+    return q + " RETURNING id"
+
+
+def get_db() -> DBConn:
+    if DATABASE_URL:
+        if psycopg is None:
+            raise RuntimeError("Le paquet 'psycopg' n'est pas installé. Ajoutez 'psycopg[binary]>=3.1' dans requirements.txt.")
+        raw = psycopg.connect(DATABASE_URL)
+        return DBConn(raw, is_pg=True)
+    raw = sqlite3.connect(DB_PATH)
+    raw.row_factory = sqlite3.Row
+    return DBConn(raw, is_pg=False)
 
 
 def init_db():
     with get_db() as conn:
-        conn.executescript(
-            """
+        if conn.is_pg:
+            id_col = "SERIAL PRIMARY KEY"
+            real_type = "DOUBLE PRECISION"
+        else:
+            id_col = "INTEGER PRIMARY KEY AUTOINCREMENT"
+            real_type = "REAL"
+
+        conn.execute(f"""
             CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id {id_col},
                 name TEXT NOT NULL,
                 phone TEXT UNIQUE NOT NULL,
                 pw_hash TEXT NOT NULL,
                 session_token TEXT UNIQUE,
-                balance REAL DEFAULT 100,
-                pending REAL DEFAULT 0,
-                missions_earned REAL DEFAULT 0,
+                balance {real_type} DEFAULT 100,
+                pending {real_type} DEFAULT 0,
+                missions_earned {real_type} DEFAULT 0,
                 active_task_locked INTEGER DEFAULT 0,
                 quiz_answered_id TEXT DEFAULT '',
                 special_offer TEXT DEFAULT '',
                 completed_packs TEXT DEFAULT '[]',
-                created_at INTEGER NOT NULL
-            );
+                created_at BIGINT NOT NULL
+            )
+        """)
 
+        conn.execute(f"""
             CREATE TABLE IF NOT EXISTS transactions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id {id_col},
                 user_id INTEGER NOT NULL,
                 tx_type TEXT NOT NULL,
                 label TEXT NOT NULL,
-                amount REAL NOT NULL,
+                amount {real_type} NOT NULL,
                 ref TEXT NOT NULL,
                 status TEXT NOT NULL,
-                meta TEXT DEFAULT '{}',
-                created_at INTEGER NOT NULL
-            );
+                meta TEXT DEFAULT '{{}}',
+                created_at BIGINT NOT NULL
+            )
+        """)
 
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS site_config (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
-            );
+            )
+        """)
 
+        conn.execute(f"""
             CREATE TABLE IF NOT EXISTS tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id {id_col},
                 title TEXT NOT NULL,
                 description TEXT NOT NULL,
-                reward REAL NOT NULL,
+                reward {real_type} NOT NULL,
                 link TEXT NOT NULL,
                 photo_b64 TEXT DEFAULT '',
                 active INTEGER DEFAULT 1
-            );
+            )
+        """)
 
+        conn.execute(f"""
             CREATE TABLE IF NOT EXISTS vip_packs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id {id_col},
                 name TEXT NOT NULL,
                 item_name TEXT NOT NULL,
-                cost REAL NOT NULL,
-                profit REAL NOT NULL,
-                total_return REAL NOT NULL,
+                cost {real_type} NOT NULL,
+                profit {real_type} NOT NULL,
+                total_return {real_type} NOT NULL,
                 photo_b64 TEXT DEFAULT '',
                 active INTEGER DEFAULT 1
-            );
-            """
-        )
-
-        u_cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
-        if "special_offer" not in u_cols:
-            conn.execute("ALTER TABLE users ADD COLUMN special_offer TEXT DEFAULT ''")
-        if "completed_packs" not in u_cols:
-            conn.execute("ALTER TABLE users ADD COLUMN completed_packs TEXT DEFAULT '[]'")
-
-        t_cols = [r["name"] for r in conn.execute("PRAGMA table_info(tasks)").fetchall()]
-        if "photo_b64" not in t_cols:
-            conn.execute("ALTER TABLE tasks ADD COLUMN photo_b64 TEXT DEFAULT ''")
-
-        v_cols = [r["name"] for r in conn.execute("PRAGMA table_info(vip_packs)").fetchall()]
-        if "photo_b64" not in v_cols:
-            conn.execute("ALTER TABLE vip_packs ADD COLUMN photo_b64 TEXT DEFAULT ''")
+            )
+        """)
 
         defaults = {
             "announcement": "Bienvenue sur B2K Pay — Bonus 100 HTG à l'inscription · Dépôt min. 150 HTG · Retraits min. 500 HTG (~2h).",
@@ -150,10 +238,21 @@ def init_db():
                 ensure_ascii=False,
             ),
         }
-        for k, v in defaults.items():
-            conn.execute("INSERT OR IGNORE INTO site_config (key, value) VALUES (?, ?)", (k, v))
 
-        if conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0:
+        for k, v in defaults.items():
+            if conn.is_pg:
+                conn.execute(
+                    "INSERT INTO site_config (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING",
+                    (k, v),
+                )
+            else:
+                conn.execute(
+                    "INSERT OR IGNORE INTO site_config (key, value) VALUES (?, ?)",
+                    (k, v),
+                )
+
+        row_t = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM tasks")
+        if row_t and int(row_t["cnt"]) == 0:
             conn.executemany(
                 "INSERT INTO tasks (title, description, reward, link, photo_b64) VALUES (?, ?, ?, ?, ?)",
                 [
@@ -174,7 +273,8 @@ def init_db():
                 ],
             )
 
-        if conn.execute("SELECT COUNT(*) FROM vip_packs").fetchone()[0] == 0:
+        row_v = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM vip_packs")
+        if row_v and int(row_v["cnt"]) == 0:
             conn.executemany(
                 "INSERT INTO vip_packs (name, item_name, cost, profit, total_return, photo_b64) VALUES (?, ?, ?, ?, ?, ?)",
                 [
@@ -186,16 +286,22 @@ def init_db():
 
 def get_cfg(key: str, default: str = "") -> str:
     with get_db() as conn:
-        row = conn.execute("SELECT value FROM site_config WHERE key = ?", (key,)).fetchone()
+        row = fetch_one(conn, "SELECT value FROM site_config WHERE key = ?", (key,))
         return row["value"] if row else default
 
 
 def set_cfg(key: str, value: str):
     with get_db() as conn:
-        conn.execute(
-            "INSERT INTO site_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (key, value),
-        )
+        if conn.is_pg:
+            conn.execute(
+                "INSERT INTO site_config (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                (key, value),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO site_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
 
 
 def get_authorized_admins() -> list[str]:
@@ -230,7 +336,6 @@ def add_authorized_admin(chat_id_str: str) -> tuple[bool, str]:
 
 
 async def track_and_purge_bot_messages(chat_id: int, new_msg_id: int | None = None, keep_latest: int = 2):
-    """Enregistre les messages envoyés par le bot et supprime les plus anciens quand Auto-Delete est actif."""
     try:
         hist = json.loads(get_cfg("bot_msg_history", "[]") or "[]")
     except Exception:
@@ -259,8 +364,8 @@ async def track_and_purge_bot_messages(chat_id: int, new_msg_id: int | None = No
     set_cfg("bot_msg_history", json.dumps(merged))
 
 
-def sync_auto_vip_offer(conn: sqlite3.Connection, uid: int):
-    row = conn.execute("SELECT balance, special_offer FROM users WHERE id = ?", (uid,)).fetchone()
+def sync_auto_vip_offer(conn: DBConn, uid: int):
+    row = fetch_one(conn, "SELECT balance, special_offer FROM users WHERE id = ?", (uid,))
     if not row:
         return
     if float(row["balance"]) >= AUTO_VIP_THRESHOLD and not (row["special_offer"] or "").strip():
@@ -290,13 +395,14 @@ def normalize_phone(phone: str) -> str:
     return digits
 
 
-def serialize_user(conn: sqlite3.Connection, user_row: sqlite3.Row) -> dict:
-    txs = conn.execute(
+def serialize_user(conn: DBConn, user_row: dict) -> dict:
+    txs = fetch_all(
+        conn,
         "SELECT id, tx_type, label, amount, ref, status, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 40",
         (user_row["id"],),
-    ).fetchall()
+    )
     try:
-        done_packs = json.loads(user_row["completed_packs"] or "[]")
+        done_packs = json.loads(user_row.get("completed_packs") or "[]")
     except Exception:
         done_packs = []
     return {
@@ -308,8 +414,8 @@ def serialize_user(conn: sqlite3.Connection, user_row: sqlite3.Row) -> dict:
         "pending": round(float(user_row["pending"]), 2),
         "missionsEarned": round(float(user_row["missions_earned"]), 2),
         "activeTaskLocked": bool(user_row["active_task_locked"]),
-        "quizAnsweredId": user_row["quiz_answered_id"] or "",
-        "specialOffer": user_row["special_offer"] or "",
+        "quizAnsweredId": user_row.get("quiz_answered_id") or "",
+        "specialOffer": user_row.get("special_offer") or "",
         "completedPacks": [str(x) for x in done_packs],
         "transactions": [
             {
@@ -326,10 +432,10 @@ def serialize_user(conn: sqlite3.Connection, user_row: sqlite3.Row) -> dict:
     }
 
 
-def user_by_token(conn: sqlite3.Connection, token: str) -> sqlite3.Row | None:
+def user_by_token(conn: DBConn, token: str) -> dict | None:
     if not token:
         return None
-    return conn.execute("SELECT * FROM users WHERE session_token = ?", (token,)).fetchone()
+    return fetch_one(conn, "SELECT * FROM users WHERE session_token = ?", (token,))
 
 
 def main_menu_keyboard() -> InlineKeyboardMarkup:
@@ -402,8 +508,8 @@ async def handle_health(request: web.Request):
 
 async def api_state(request: web.Request):
     with get_db() as conn:
-        t_rows = conn.execute("SELECT id, title, description, reward, link, photo_b64 FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
-        v_rows = conn.execute("SELECT id, name, item_name, cost, profit, total_return, photo_b64 FROM vip_packs WHERE active = 1 ORDER BY id ASC").fetchall()
+        t_rows = fetch_all(conn, "SELECT id, title, description, reward, link, photo_b64 FROM tasks WHERE active = 1 ORDER BY id DESC")
+        v_rows = fetch_all(conn, "SELECT id, name, item_name, cost, profit, total_return, photo_b64 FROM vip_packs WHERE active = 1 ORDER BY id ASC")
 
         tasks = [
             {
@@ -464,21 +570,30 @@ async def api_register(request: web.Request):
 
     try:
         with get_db() as conn:
-            conn.execute(
+            existing = fetch_one(conn, "SELECT id FROM users WHERE phone = ?", (phone,))
+            if existing:
+                return web.json_response(
+                    {"ok": False, "error": "Ce numéro NatCash est déjà enregistré. Connectez-vous."},
+                    status=409,
+                )
+            uid = insert_and_get_id(
+                conn,
                 "INSERT INTO users (name, phone, pw_hash, session_token, balance, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                 (name, phone, pw_hash, token, SIGNUP_BONUS, now),
             )
-            user = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
             conn.execute(
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (user["id"], "bonus", "Bonus de bienvenue (inscription)", SIGNUP_BONUS, "BONUS-100", "Approuvé ✅", "{}", now),
+                (uid, "bonus", "Bonus de bienvenue (inscription)", SIGNUP_BONUS, "BONUS-100", "Approuvé ✅", "{}", now),
             )
+            user = fetch_one(conn, "SELECT * FROM users WHERE id = ?", (uid,))
             payload = serialize_user(conn, user)
-    except sqlite3.IntegrityError:
-        return web.json_response(
-            {"ok": False, "error": "Ce numéro NatCash est déjà enregistré. Connectez-vous."},
-            status=409,
-        )
+    except Exception as exc:
+        if "unique" in str(exc).lower() or "duplicate" in str(exc).lower():
+            return web.json_response(
+                {"ok": False, "error": "Ce numéro NatCash est déjà enregistré. Connectez-vous."},
+                status=409,
+            )
+        raise
 
     await notify_admin(f"🆕 #{name} a créé un compte (+100 HTG bonus)\n• NatCash : +509 {phone}")
     return web.json_response({"ok": True, "user": payload})
@@ -490,14 +605,14 @@ async def api_login(request: web.Request):
     password = (data.get("password") or "").strip()
 
     with get_db() as conn:
-        user = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
+        user = fetch_one(conn, "SELECT * FROM users WHERE phone = ?", (phone,))
         if not user or not verify_password(password, user["pw_hash"]):
             return web.json_response({"ok": False, "error": "Numéro NatCash ou mot de passe incorrect."}, status=401)
 
         sync_auto_vip_offer(conn, user["id"])
         new_token = secrets.token_urlsafe(32)
         conn.execute("UPDATE users SET session_token = ? WHERE id = ?", (new_token, user["id"]))
-        user = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+        user = fetch_one(conn, "SELECT * FROM users WHERE id = ?", (user["id"],))
         payload = serialize_user(conn, user)
 
     return web.json_response({"ok": True, "user": payload})
@@ -510,7 +625,7 @@ async def api_me(request: web.Request):
         if not user:
             return web.json_response({"ok": False, "error": "Session expirée"}, status=401)
         sync_auto_vip_offer(conn, user["id"])
-        user = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+        user = fetch_one(conn, "SELECT * FROM users WHERE id = ?", (user["id"],))
         return web.json_response({"ok": True, "user": serialize_user(conn, user)})
 
 
@@ -559,12 +674,12 @@ async def api_submit(request: web.Request):
             if chosen == int(quiz["correctIndex"]):
                 reward = float(quiz["reward"])
                 conn.execute("UPDATE users SET pending = pending + ? WHERE id = ?", (reward, uid))
-                cur = conn.execute(
+                tx_id = insert_and_get_id(
+                    conn,
                     "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (uid, "quiz", "Quiz du jour", reward, quiz["id"].upper(), "En attente admin", json.dumps({"reward": reward}), now),
                 )
-                tx_id = cur.lastrowid
-                updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+                updated = serialize_user(conn, fetch_one(conn, "SELECT * FROM users WHERE id = ?", (uid,)))
                 asyncio.create_task(
                     notify_admin(
                         f"🧠 #{user['name']} a réussi le quiz\n• NatCash : +509 {user['phone']}\n• Gain : +{reward:.0f} HTG",
@@ -573,7 +688,7 @@ async def api_submit(request: web.Request):
                 )
                 return web.json_response({"ok": True, "correct": True, "user": updated})
 
-            updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+            updated = serialize_user(conn, fetch_one(conn, "SELECT * FROM users WHERE id = ?", (uid,)))
             return web.json_response({"ok": True, "correct": False, "user": updated})
 
         if op_type == "task":
@@ -581,12 +696,12 @@ async def api_submit(request: web.Request):
             reward = float(data.get("reward", 15))
             proof = (data.get("proof") or "Capture envoyée").strip()
             conn.execute("UPDATE users SET pending = pending + ? WHERE id = ?", (reward, uid))
-            cur = conn.execute(
+            tx_id = insert_and_get_id(
+                conn,
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (uid, "task", f"Tâche : {title}", reward, proof[:24], "Tâche en cours", json.dumps({"reward": reward, "proof": proof}), now),
             )
-            tx_id = cur.lastrowid
-            updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+            updated = serialize_user(conn, fetch_one(conn, "SELECT * FROM users WHERE id = ?", (uid,)))
             asyncio.create_task(
                 notify_admin(
                     f"📸 #{user['name']} — Tâche en cours (photo reçue)\n• Mission : {title}\n• Gain prévu : +{reward:.0f} HTG\n• Détail : {proof}",
@@ -608,12 +723,12 @@ async def api_submit(request: web.Request):
             below_min = amount < MIN_DEPOSIT
             conn.execute("UPDATE users SET pending = pending + ? WHERE id = ?", (amount, uid))
             status_txt = "Sous minimum 150 HTG — Vérification admin" if below_min else "Vérification admin"
-            cur = conn.execute(
+            tx_id = insert_and_get_id(
+                conn,
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (uid, "deposit", "Dépôt NatCash", amount, transcode, status_txt, json.dumps({"amount": amount, "transcode": transcode}), now),
             )
-            tx_id = cur.lastrowid
-            updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+            updated = serialize_user(conn, fetch_one(conn, "SELECT * FROM users WHERE id = ?", (uid,)))
             min_note = "\n⚠️ ATTENTION : montant inférieur au minimum de 150 Goudes !" if below_min else ""
             asyncio.create_task(
                 notify_admin(
@@ -633,7 +748,7 @@ async def api_submit(request: web.Request):
             total_return = float(data.get("totalReturn", 800))
 
             try:
-                done_packs = json.loads(user["completed_packs"] or "[]")
+                done_packs = json.loads(user.get("completed_packs") or "[]")
             except Exception:
                 done_packs = []
             done_str = [str(x) for x in done_packs]
@@ -651,7 +766,8 @@ async def api_submit(request: web.Request):
                 "UPDATE users SET balance = balance - ?, active_task_locked = 1, completed_packs = ? WHERE id = ?",
                 (cost, json.dumps(done_str), uid),
             )
-            cur = conn.execute(
+            tx_id = insert_and_get_id(
+                conn,
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     uid,
@@ -664,8 +780,7 @@ async def api_submit(request: web.Request):
                     now,
                 ),
             )
-            tx_id = cur.lastrowid
-            updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+            updated = serialize_user(conn, fetch_one(conn, "SELECT * FROM users WHERE id = ?", (uid,)))
             asyncio.create_task(
                 notify_admin(
                     f"🛒 #{user['name']} a confirmé sa commande VIP\n• Pack : {plan_name}\n• Article panier : {item_name}\n• Montant : {cost:.0f} HTG → Retour prévu : {total_return:.0f} HTG\n• Validation admin prévue sous ~2h.",
@@ -687,7 +802,8 @@ async def api_submit(request: web.Request):
                 )
 
             conn.execute("UPDATE users SET balance = balance - ? WHERE id = ?", (amount, uid))
-            cur = conn.execute(
+            tx_id = insert_and_get_id(
+                conn,
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     uid,
@@ -700,8 +816,7 @@ async def api_submit(request: web.Request):
                     now,
                 ),
             )
-            tx_id = cur.lastrowid
-            updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+            updated = serialize_user(conn, fetch_one(conn, "SELECT * FROM users WHERE id = ?", (uid,)))
             asyncio.create_task(
                 notify_admin(
                     f"💸 #{user['name']} demande un retrait NatCash (~2h)\n• Titulaire NatCash : {holder_name}\n• Numéro : +509 {phone}\n• Montant : {amount:.0f} HTG",
@@ -728,13 +843,13 @@ async def _extract_photo_data_url(message: Message) -> str | None:
     return f"data:image/jpeg;base64,{b64}"
 
 
-def _find_user_by_tag_or_id(conn: sqlite3.Connection, target_raw: str) -> sqlite3.Row | None:
+def _find_user_by_tag_or_id(conn: DBConn, target_raw: str) -> dict | None:
     cleaned = target_raw.lstrip("#").strip()
     if cleaned.isdigit():
-        row = conn.execute("SELECT * FROM users WHERE id = ?", (int(cleaned),)).fetchone()
+        row = fetch_one(conn, "SELECT * FROM users WHERE id = ?", (int(cleaned),))
         if row:
             return row
-    return conn.execute("SELECT * FROM users WHERE LOWER(name) = LOWER(?) LIMIT 1", (cleaned,)).fetchone()
+    return fetch_one(conn, "SELECT * FROM users WHERE LOWER(name) = LOWER(?) LIMIT 1", (cleaned,))
 
 
 async def send_admin_reply(message: Message, text: str, reply_markup: InlineKeyboardMarkup | None = None, keep_latest: int = 2):
@@ -892,7 +1007,7 @@ async def cb_menu(callback: CallbackQuery):
         )
     elif action == "members":
         with get_db() as conn:
-            rows = conn.execute("SELECT id, name, phone, balance, pending FROM users ORDER BY balance DESC, id DESC LIMIT 30").fetchall()
+            rows = fetch_all(conn, "SELECT id, name, phone, balance, pending FROM users ORDER BY balance DESC, id DESC LIMIT 30")
         lines = ["👥 Membres B2K Pay :\n"] + [
             f"• #{r['name']} (ID {r['id']} · +509 {r['phone']}) — {float(r['balance']):.0f} HTG"
             for r in rows
@@ -900,9 +1015,10 @@ async def cb_menu(callback: CallbackQuery):
         await send_admin_reply(callback.message, "\n".join(lines) if rows else "Aucun membre.", reply_markup=main_menu_keyboard())
     elif action == "history":
         with get_db() as conn:
-            rows = conn.execute(
-                "SELECT t.id, t.tx_type, t.amount, t.ref, t.status, u.name FROM transactions t JOIN users u ON u.id = t.user_id ORDER BY t.id DESC LIMIT 25"
-            ).fetchall()
+            rows = fetch_all(
+                conn,
+                "SELECT t.id, t.tx_type, t.amount, t.ref, t.status, u.name FROM transactions t JOIN users u ON u.id = t.user_id ORDER BY t.id DESC LIMIT 25",
+            )
         valides = [f"• #{r['id']} #{r['name']} [{r['tx_type']}] {float(r['amount']):+.0f} HTG ({r['ref']})" for r in rows if "Approuvé" in r["status"]]
         non_valides = [f"• #{r['id']} #{r['name']} [{r['tx_type']}] {float(r['amount']):+.0f} HTG ({r['status']})" for r in rows if "Approuvé" not in r["status"]]
         txt = (
@@ -942,7 +1058,7 @@ async def cmd_deltache(message: Message):
     raw = (message.text or "")[len("/deltache") :].strip()
     with get_db() as conn:
         if not raw:
-            rows = conn.execute("SELECT id, title, reward FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
+            rows = fetch_all(conn, "SELECT id, title, reward FROM tasks WHERE active = 1 ORDER BY id DESC")
             txt = "\n".join([f"• ID {r['id']} — {r['title']} (+{float(r['reward']):.0f} HTG)" for r in rows]) or "Aucune tâche active."
             await send_admin_reply(message, f"Envoyez /deltache ID (ex: /deltache 1) :\n{txt}", reply_markup=main_menu_keyboard())
             return
@@ -978,7 +1094,7 @@ async def cmd_delvip(message: Message):
     raw = (message.text or "")[len("/delvip") :].strip()
     with get_db() as conn:
         if not raw:
-            rows = conn.execute("SELECT id, name, item_name, cost, profit FROM vip_packs WHERE active = 1").fetchall()
+            rows = fetch_all(conn, "SELECT id, name, item_name, cost, profit FROM vip_packs WHERE active = 1")
             txt = "\n".join([f"• ID {r['id']} — {r['name']} ({float(r['cost']):.0f} HTG)" for r in rows]) or "Aucun pack VIP actif."
             await send_admin_reply(message, f"Envoyez /delvip ID (ex: /delvip 1) :\n{txt}", reply_markup=main_menu_keyboard())
             return
@@ -1212,7 +1328,7 @@ async def cb_admin_action(callback: CallbackQuery):
     tx_id = int(tx_id_str)
 
     with get_db() as conn:
-        tx = conn.execute("SELECT * FROM transactions WHERE id = ?", (tx_id,)).fetchone()
+        tx = fetch_one(conn, "SELECT * FROM transactions WHERE id = ?", (tx_id,))
         if not tx:
             await callback.answer("Transaction introuvable.")
             return
@@ -1223,18 +1339,19 @@ async def cb_admin_action(callback: CallbackQuery):
         uid = tx["user_id"]
         meta = json.loads(tx["meta"] or "{}")
         tx_type = tx["tx_type"]
+        greatest_fn = "GREATEST" if conn.is_pg else "MAX"
 
         if decision == "ok":
             if tx_type in ("quiz", "task"):
                 rew = float(meta.get("reward", tx["amount"]))
                 conn.execute(
-                    "UPDATE users SET pending = MAX(0, pending - ?), balance = balance + ?, missions_earned = missions_earned + ? WHERE id = ?",
+                    f"UPDATE users SET pending = {greatest_fn}(0, pending - ?), balance = balance + ?, missions_earned = missions_earned + ? WHERE id = ?",
                     (rew, rew, rew, uid),
                 )
             elif tx_type == "deposit":
                 amt = float(meta.get("amount", tx["amount"]))
                 conn.execute(
-                    "UPDATE users SET pending = MAX(0, pending - ?), balance = balance + ? WHERE id = ?",
+                    f"UPDATE users SET pending = {greatest_fn}(0, pending - ?), balance = balance + ? WHERE id = ?",
                     (amt, amt, uid),
                 )
             elif tx_type == "plan":
@@ -1249,11 +1366,11 @@ async def cb_admin_action(callback: CallbackQuery):
         else:
             if tx_type in ("quiz", "task", "deposit"):
                 amt = float(meta.get("reward", meta.get("amount", tx["amount"])))
-                conn.execute("UPDATE users SET pending = MAX(0, pending - ?) WHERE id = ?", (amt, uid))
+                conn.execute(f"UPDATE users SET pending = {greatest_fn}(0, pending - ?) WHERE id = ?", (amt, uid))
             elif tx_type == "plan":
                 amt = float(abs(tx["amount"]))
                 pack_id = str(meta.get("packId", ""))
-                u_row = conn.execute("SELECT completed_packs FROM users WHERE id = ?", (uid,)).fetchone()
+                u_row = fetch_one(conn, "SELECT completed_packs FROM users WHERE id = ?", (uid,))
                 done_list = [str(x) for x in json.loads((u_row["completed_packs"] if u_row else "[]") or "[]") if str(x) != pack_id]
                 conn.execute("UPDATE users SET balance = balance + ?, active_task_locked = 0, completed_packs = ? WHERE id = ?", (amt, json.dumps(done_list), uid))
             elif tx_type == "withdraw":
