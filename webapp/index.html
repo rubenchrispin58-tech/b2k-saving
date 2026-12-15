@@ -296,6 +296,7 @@
       <div id="quizSection">
         <div class="section-label">QUIZ DU JOUR</div>
         <div class="card">
+          <img id="quizPhoto" class="task-thumb" alt="Photo du quiz" style="display:none;" />
           <div class="card-header">
             <div>
               <h3 class="card-title" id="quizQuestion">Chargement du quiz...</h3>
@@ -554,6 +555,13 @@
         quizSec.style.display = "block";
         document.getElementById("quizQuestion").textContent = STATE.quiz.question;
         document.getElementById("quizReward").textContent = "+" + STATE.quiz.reward + " HTG";
+        const qPhoto = document.getElementById("quizPhoto");
+        if (STATE.quiz.photo) {
+          qPhoto.src = STATE.quiz.photo;
+          qPhoto.style.display = "block";
+        } else {
+          qPhoto.style.display = "none";
+        }
         const qOpts = document.getElementById("quizOptions");
         qOpts.innerHTML = "";
         (STATE.quiz.options || []).forEach((opt, idx) => {
