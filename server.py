@@ -13,6 +13,7 @@ from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
+    BufferedInputFile,
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -83,20 +84,25 @@ def init_db():
                 description TEXT NOT NULL,
                 reward REAL NOT NULL,
                 link TEXT NOT NULL,
+                photo_b64 TEXT DEFAULT '',
                 active INTEGER DEFAULT 1
             );
             """
         )
 
-        # Config initiale par défaut
+        # Migration douce si une table tasks existait déjà sans photo_b64
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(tasks)").fetchall()]
+        if "photo_b64" not in cols:
+            conn.execute("ALTER TABLE tasks ADD COLUMN photo_b64 TEXT DEFAULT ''")
+
         defaults = {
-            "announcement": "Bienvenue sur B2K Pay — Dépôts et retraits vérifiés via NatCash (Min. 500 HTG).",
+            "announcement": "Bienvenue sur B2K Pay — Dépôts NatCash avec transcode & photo · Retraits min. 500 HTG (~2h).",
             "merchant_natcash": MERCHANT_NATCASH,
             "admin_chat_id": "",
             "quiz": json.dumps(
                 {
                     "id": "q1",
-                    "question": "Quel est le montant minimum requis pour effectuer un retrait sur B2K Pay ?",
+                    "question": "Quel est le montant minimum requis pour demander un retrait sur B2K Pay ?",
                     "options": ["100 HTG", "250 HTG", "500 HTG", "1 000 HTG"],
                     "correctIndex": 2,
                     "reward": 15,
@@ -107,28 +113,23 @@ def init_db():
         for k, v in defaults.items():
             conn.execute("INSERT OR IGNORE INTO site_config (key, value) VALUES (?, ?)", (k, v))
 
-        count_tasks = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        if count_tasks == 0:
+        if conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0:
             conn.executemany(
-                "INSERT INTO tasks (title, description, reward, link) VALUES (?, ?, ?, ?)",
+                "INSERT INTO tasks (title, description, reward, link, photo_b64) VALUES (?, ?, ?, ?, ?)",
                 [
                     (
-                        "S'abonner à la chaîne officielle B2K",
-                        "Rejoignez le canal officiel et soumettez votre pseudo ou capture.",
+                        "S'abonner à une chaîne YouTube partenaire",
+                        "Abonnez-vous à la chaîne YouTube indiquée et envoyez la capture d'écran.",
+                        15,
+                        "https://youtube.com",
+                        "",
+                    ),
+                    (
+                        "Suivre la page officielle & partager",
+                        "Suivez la page et soumettez votre capture de confirmation.",
                         25,
                         "https://t.me/b2k_ruben",
-                    ),
-                    (
-                        "Partager la boutique partenaire",
-                        "Partagez l'offre B2K Pay et envoyez le lien de votre partage.",
-                        50,
-                        "https://t.me/b2k_ruben",
-                    ),
-                    (
-                        "Bonus de bienvenue compte vérifié",
-                        "Confirmez votre numéro NatCash actif pour débloquer le bonus.",
-                        10,
-                        "#wallet",
+                        "",
                     ),
                 ],
             )
@@ -172,7 +173,7 @@ def normalize_phone(phone: str) -> str:
 
 def serialize_user(conn: sqlite3.Connection, user_row: sqlite3.Row) -> dict:
     txs = conn.execute(
-        "SELECT id, tx_type, label, amount, ref, status, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 30",
+        "SELECT id, tx_type, label, amount, ref, status, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 40",
         (user_row["id"],),
     ).fetchall()
     return {
@@ -193,7 +194,7 @@ def serialize_user(conn: sqlite3.Connection, user_row: sqlite3.Row) -> dict:
                 "amount": r["amount"],
                 "ref": r["ref"],
                 "status": r["status"],
-                "date": time.strftime("%d/%m/%Y %H:%M", time.localtime(r["created_at"])),
+                "date": time.strftime("%d/%m/%Y %H:%M", time.localtime(int(r["created_at"]))),
             }
             for r in txs
         ],
@@ -206,13 +207,13 @@ def user_by_token(conn: sqlite3.Connection, token: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM users WHERE session_token = ?", (token,)).fetchone()
 
 
-# ───────────────────────────── Notifications Admin Telegram ─────────────────────────────
-async def notify_admin(text: str, tx_id: int | None = None):
+# ───────────────────────────── Notifications Admin Telegram (Texte + Photo) ─────────────────────────────
+async def notify_admin(text: str, tx_id: int | None = None, photo_bytes: bytes | None = None, filename: str = "preuve.jpg"):
     if not bot:
         return
     admin_chat = get_cfg("admin_chat_id", "").strip()
     if not admin_chat:
-        log.warning("Aucun admin connecté sur Telegram. Tape '/admin b2k 2001' dans le bot.")
+        log.warning("Aucun admin connecté. Envoie '/admin b2k 2001' sur Telegram.")
         return
 
     kb = None
@@ -226,9 +227,14 @@ async def notify_admin(text: str, tx_id: int | None = None):
             ]
         )
     try:
-        await bot.send_message(chat_id=int(admin_chat), text=text, reply_markup=kb)
+        chat_id = int(admin_chat)
+        if photo_bytes:
+            file_obj = BufferedInputFile(photo_bytes, filename=filename)
+            await bot.send_photo(chat_id=chat_id, photo=file_obj, caption=text[:1020], reply_markup=kb)
+        else:
+            await bot.send_message(chat_id=chat_id, text=text, reply_markup=kb)
     except Exception as exc:
-        log.warning("Erreur notification admin : %s", exc)
+        log.warning("Erreur envoi notification admin : %s", exc)
 
 
 # ───────────────────────────── Routes API & Web ─────────────────────────────
@@ -244,7 +250,7 @@ async def handle_health(request: web.Request):
 
 async def api_state(request: web.Request):
     with get_db() as conn:
-        rows = conn.execute("SELECT id, title, description, reward, link FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
+        rows = conn.execute("SELECT id, title, description, reward, link, photo_b64 FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
         tasks = [
             {
                 "id": str(r["id"]),
@@ -252,6 +258,7 @@ async def api_state(request: web.Request):
                 "desc": r["description"],
                 "reward": r["reward"],
                 "link": r["link"],
+                "photo": r["photo_b64"] or "",
             }
             for r in rows
         ]
@@ -291,11 +298,11 @@ async def api_register(request: web.Request):
             payload = serialize_user(conn, user)
     except sqlite3.IntegrityError:
         return web.json_response(
-            {"ok": False, "error": "Ce numéro NatCash possède déjà un compte. Connectez-vous."},
+            {"ok": False, "error": "Ce numéro NatCash est déjà enregistré. Connectez-vous."},
             status=409,
         )
 
-    await notify_admin(f"🆕 Nouvel utilisateur B2K Pay\n• Nom : {name}\n• NatCash : +509 {phone}")
+    await notify_admin(f"🆕 Nouveau compte B2K Pay\n• Nom : {name}\n• NatCash : +509 {phone}")
     return web.json_response({"ok": True, "user": payload})
 
 
@@ -309,7 +316,6 @@ async def api_login(request: web.Request):
         if not user or not verify_password(password, user["pw_hash"]):
             return web.json_response({"ok": False, "error": "Numéro NatCash ou mot de passe incorrect."}, status=401)
 
-        # Régénère un token actif utilisable sur le nouvel appareil
         new_token = secrets.token_urlsafe(32)
         conn.execute("UPDATE users SET session_token = ? WHERE id = ?", (new_token, user["id"]))
         user = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
@@ -329,8 +335,28 @@ async def api_me(request: web.Request):
 
 async def api_submit(request: web.Request):
     token = request.headers.get("Authorization", "").replace("Bearer ", "").strip()
-    data = await request.json()
-    op_type = data.get("type", "")
+    photo_bytes: bytes | None = None
+    photo_name: str = "preuve.jpg"
+
+    if request.content_type.startswith("multipart/"):
+        reader = await request.multipart()
+        fields: dict[str, str] = {}
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.filename:
+                raw_bytes = await part.read(decode=False)
+                if raw_bytes:
+                    photo_bytes = raw_bytes
+                    photo_name = part.filename
+            else:
+                fields[part.name] = (await part.text()).strip()
+        data = fields
+    else:
+        data = await request.json()
+
+    op_type = (data.get("type") or "").strip()
     now = int(time.time())
 
     with get_db() as conn:
@@ -357,7 +383,7 @@ async def api_submit(request: web.Request):
                 updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
                 asyncio.create_task(
                     notify_admin(
-                        f"🧠 Quiz réussi\n• Membre : {user['name']} (+509 {user['phone']})\n• Gain : +{reward:.0f} HTG",
+                        f"🧠 Quiz réussi (validation en cours)\n• Membre : {user['name']} (+509 {user['phone']})\n• Gain : +{reward:.0f} HTG",
                         tx_id=tx_id,
                     )
                 )
@@ -368,41 +394,46 @@ async def api_submit(request: web.Request):
 
         if op_type == "task":
             title = (data.get("taskTitle") or "Mission").strip()
-            reward = float(data.get("reward", 10))
-            proof = (data.get("proof") or "").strip()
-            if not proof:
-                return web.json_response({"ok": False, "error": "Preuve requise."}, status=400)
+            reward = float(data.get("reward", 15))
+            proof = (data.get("proof") or "Capture envoyée").strip()
             conn.execute("UPDATE users SET pending = pending + ? WHERE id = ?", (reward, uid))
             cur = conn.execute(
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (uid, "task", f"Tâche : {title}", reward, proof[:24], "En attente admin", json.dumps({"reward": reward, "proof": proof}), now),
+                (uid, "task", f"Tâche : {title}", reward, proof[:24], "Tâche en cours", json.dumps({"reward": reward, "proof": proof}), now),
             )
             tx_id = cur.lastrowid
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"📋 Nouvelle preuve de tâche\n• Membre : {user['name']} (+509 {user['phone']})\n• Tâche : {title}\n• Gain : +{reward:.0f} HTG\n• Preuve : {proof}",
+                    f"📸 Tâche en cours — Photo reçue\n• Membre : {user['name']} (+509 {user['phone']})\n• Tâche : {title}\n• Gain prévu : +{reward:.0f} HTG\n• Détail : {proof}",
                     tx_id=tx_id,
+                    photo_bytes=photo_bytes,
+                    filename=photo_name,
                 )
             )
             return web.json_response({"ok": True, "user": updated})
 
         if op_type == "deposit":
             amount = float(data.get("amount", 0))
-            ref = (data.get("ref") or "").strip()
-            if amount < 50 or not ref:
-                return web.json_response({"ok": False, "error": "Montant (min. 50 HTG) et ID NatCash requis."}, status=400)
+            transcode = "".join(ch for ch in (data.get("transcode") or data.get("ref") or "") if ch.isalnum())
+            if amount < 50 or len(transcode) < 6:
+                return web.json_response(
+                    {"ok": False, "error": "Montant (min. 50 HTG) et transcode NatCash (12 chiffres) requis."},
+                    status=400,
+                )
             conn.execute("UPDATE users SET pending = pending + ? WHERE id = ?", (amount, uid))
             cur = conn.execute(
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (uid, "deposit", "Dépôt NatCash", amount, ref, "Vérification admin", json.dumps({"amount": amount}), now),
+                (uid, "deposit", "Dépôt NatCash", amount, transcode, "Vérification admin", json.dumps({"amount": amount, "transcode": transcode}), now),
             )
             tx_id = cur.lastrowid
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"💰 Dépôt NatCash déclaré\n• Membre : {user['name']} (+509 {user['phone']})\n• Montant : {amount:.0f} HTG\n• Réf NatCash : {ref}",
+                    f"💰 Dépôt NatCash avec transcode\n• Membre : {user['name']} (+509 {user['phone']})\n• Montant : {amount:.0f} HTG\n• Transcode : {transcode}",
                     tx_id=tx_id,
+                    photo_bytes=photo_bytes,
+                    filename=photo_name,
                 )
             )
             return web.json_response({"ok": True, "user": updated})
@@ -434,7 +465,7 @@ async def api_submit(request: web.Request):
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"📦 Pack VIP activé\n• Membre : {user['name']} (+509 {user['phone']})\n• Pack : {plan_name} ({cost:.0f} HTG)\n• Retour prévu après tâche : {total_return:.0f} HTG\n(Approuve une fois sa mission terminée pour créditer {total_return:.0f} HTG et débloquer le retrait)",
+                    f"📦 Pack VIP activé\n• Membre : {user['name']} (+509 {user['phone']})\n• Pack : {plan_name} ({cost:.0f} HTG)\n• Retour prévu : {total_return:.0f} HTG",
                     tx_id=tx_id,
                 )
             )
@@ -442,22 +473,35 @@ async def api_submit(request: web.Request):
 
         if op_type == "withdraw":
             amount = float(data.get("amount", 0))
+            holder_name = (data.get("holderName") or "").strip()
             phone = normalize_phone(data.get("phone") or user["phone"])
             if bool(user["active_task_locked"]):
                 return web.json_response({"ok": False, "error": "Retrait bloqué : terminez la tâche de votre pack en cours."}, status=400)
-            if amount < 500 or amount > float(user["balance"]) or len(phone) != 8:
-                return web.json_response({"ok": False, "error": "Minimum 500 HTG requis ou solde insuffisant."}, status=400)
+            if amount < 500 or amount > float(user["balance"]) or len(phone) != 8 or len(holder_name) < 2:
+                return web.json_response(
+                    {"ok": False, "error": "Minimum 500 HTG, nom du titulaire NatCash et numéro à 8 chiffres requis."},
+                    status=400,
+                )
 
             conn.execute("UPDATE users SET balance = balance - ? WHERE id = ?", (amount, uid))
             cur = conn.execute(
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (uid, "withdraw", f"Retrait NatCash (+509 {phone})", -amount, f"WDR-{now % 100000}", "En attente envoi", json.dumps({"amount": amount, "phone": phone}), now),
+                (
+                    uid,
+                    "withdraw",
+                    f"Retrait NatCash ({holder_name} · +509 {phone})",
+                    -amount,
+                    f"WDR-{now % 100000}",
+                    "En attente (~2h)",
+                    json.dumps({"amount": amount, "phone": phone, "holderName": holder_name}),
+                    now,
+                ),
             )
             tx_id = cur.lastrowid
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"💸 Demande de retrait NatCash\n• Membre : {user['name']}\n• Envoyer à : +509 {phone}\n• Montant : {amount:.0f} HTG",
+                    f"💸 Demande de retrait NatCash (~2h)\n• Membre : {user['name']} (+509 {user['phone']})\n• Titulaire NatCash : {holder_name}\n• Numéro à payer : +509 {phone}\n• Montant : {amount:.0f} HTG",
                     tx_id=tx_id,
                 )
             )
@@ -477,7 +521,7 @@ async def cmd_start(message: Message):
     await message.answer(
         "🔐 Espace Administration B2K Pay\n\n"
         "Connectez-vous avec votre code PIN administrateur :\n"
-        "`/admin votre_code_pin`",
+        "`/admin b2k 2001`",
         parse_mode="Markdown",
     )
 
@@ -492,15 +536,69 @@ async def cmd_admin(message: Message):
 
     set_cfg("admin_chat_id", str(message.chat.id))
     await message.answer(
-        "✅ Accès Administrateur B2K Pay déverrouillé !\n\n"
+        "✅ Accès Administrateur B2K Pay actif !\n\n"
         "Commandes disponibles :\n"
-        "• `/annonce Votre texte ici` — Met à jour la bannière du site\n"
-        "• `/tache Titre | Lien | GainHTG` — Ajoute une tâche (ex: `/tache Suivre TikTok | https://tiktok.com | 25`)\n"
-        "• `/quiz Question | RepA | RepB | RepC | RepD | NumBonne(1-4) | GainHTG`\n"
-        "• `/stats` — Voir le nombre de membres et le total des soldes\n\n"
-        "Toutes les demandes de dépôt, tâches et retraits NatCash arriveront ici avec les boutons Approuver / Refuser.",
+        "• `/membres` — Voir tous les inscrits, leur solde (repérer les gros soldes / spéciale 30 %)\n"
+        "• `/historique` — Voir les dépôts & retraits classés (Validés vs Non validés)\n"
+        "• `/tache Titre | Lien | GainHTG` — Publie une tâche (tu peux joindre une photo directement dans le message)\n"
+        "• `/quiz Question | A | B | C | D | Bonne(1-4) | GainHTG`\n"
+        "• `/annonce Texte` — Met à jour la bannière du site",
         parse_mode="Markdown",
     )
+
+
+@dp.message(Command("membres"))
+async def cmd_membres(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    with get_db() as conn:
+        rows = conn.execute("SELECT name, phone, balance, pending, missions_earned FROM users ORDER BY balance DESC, id DESC LIMIT 30").fetchall()
+    if not rows:
+        await message.answer("Aucun membre inscrit pour le moment.")
+        return
+
+    lines = ["👥 Membres B2K Pay (classés par solde) :\n"]
+    for idx, r in enumerate(rows, 1):
+        lines.append(
+            f"{idx}. {r['name']} (+509 {r['phone']}) — Solde : {float(r['balance']):.0f} HTG | Attente : {float(r['pending']):.0f} HTG"
+        )
+    await message.answer("\n".join(lines))
+
+
+@dp.message(Command("historique"))
+async def cmd_historique(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT t.id, t.tx_type, t.label, t.amount, t.ref, t.status, u.name, u.phone
+            FROM transactions t
+            JOIN users u ON u.id = t.user_id
+            ORDER BY t.id DESC LIMIT 30
+            """
+        ).fetchall()
+    if not rows:
+        await message.answer("Aucune transaction enregistrée.")
+        return
+
+    valides = []
+    non_valides = []
+    for r in rows:
+        entry = f"• #{r['id']} [{r['tx_type'].upper()}] {r['name']} (+509 {r['phone']}) : {float(r['amount']):+.0f} HTG | Réf: {r['ref']} | {r['status']}"
+        if "Approuvé" in r["status"]:
+            valides.append(entry)
+        else:
+            non_valides.append(entry)
+
+    msg = (
+        "📜 Historique des Transactions B2K Pay\n\n"
+        "⏳ NON VALIDÉS / EN ATTENTE :\n"
+        + ("\n".join(non_valides[:15]) if non_valides else "Aucun")
+        + "\n\n✅ VALIDÉS :\n"
+        + ("\n".join(valides[:15]) if valides else "Aucun")
+    )
+    await message.answer(msg[:4000])
 
 
 @dp.message(Command("annonce"))
@@ -509,36 +607,47 @@ async def cmd_annonce(message: Message):
         return
     txt = (message.text or "")[len("/annonce") :].strip()
     if not txt:
-        await message.answer("Usage : `/annonce Votre message d'annonce`", parse_mode="Markdown")
+        await message.answer("Usage : `/annonce Votre message`", parse_mode="Markdown")
         return
     set_cfg("announcement", txt)
-    await message.answer(f"📢 Annonce mise à jour sur le site :\n{txt}")
+    await message.answer(f"📢 Annonce publiée :\n{txt}")
 
 
 @dp.message(Command("tache"))
 async def cmd_tache(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
-    raw = (message.text or "")[len("/tache") :].strip()
+    raw_text = (message.caption if message.photo else message.text) or ""
+    raw = raw_text[len("/tache") :].strip()
     parts = [p.strip() for p in raw.split("|")]
     if len(parts) < 3:
         await message.answer(
-            "Usage :\n`/tache Titre de la tâche | https://lien.com | 25`",
+            "Usage (avec ou sans photo jointe) :\n`/tache S'abonner YouTube | https://youtube.com | 15`",
             parse_mode="Markdown",
         )
         return
+
     title, link = parts[0], parts[1]
     try:
         reward = float(parts[2])
     except ValueError:
-        reward = 10.0
+        reward = 15.0
+
+    photo_b64 = ""
+    if message.photo and bot:
+        largest = message.photo[-1]
+        file_info = await bot.get_file(largest.file_id)
+        buf = await bot.download_file(file_info.file_path)
+        if buf:
+            import base64
+            photo_b64 = "data:image/jpeg;base64," + base64.b64encode(buf.read()).decode("ascii")
 
     with get_db() as conn:
         conn.execute(
-            "INSERT INTO tasks (title, description, reward, link) VALUES (?, ?, ?, ?)",
-            (title, "Complétez l'action demandée puis envoyez votre preuve.", reward, link),
+            "INSERT INTO tasks (title, description, reward, link, photo_b64) VALUES (?, ?, ?, ?, ?)",
+            (title, "Faites la mission demandée puis envoyez votre capture photo.", reward, link, photo_b64),
         )
-    await message.answer(f"✅ Nouvelle tâche publiée sur le site :\n• {title}\n• Gain : +{reward:.0f} HTG")
+    await message.answer(f"✅ Tâche ajoutée sur le site :\n• {title}\n• Récompense : +{reward:.0f} HTG")
 
 
 @dp.message(Command("quiz"))
@@ -549,7 +658,7 @@ async def cmd_quiz(message: Message):
     parts = [p.strip() for p in raw.split("|")]
     if len(parts) < 7:
         await message.answer(
-            "Usage :\n`/quiz Quelle est la capitale d'Haïti ? | Cap-Haïtien | Port-au-Prince | Jacmel | Les Cayes | 2 | 15`",
+            "Usage :\n`/quiz Question ? | Choix 1 | Choix 2 | Choix 3 | Choix 4 | 2 | 15`",
             parse_mode="Markdown",
         )
         return
@@ -559,7 +668,7 @@ async def cmd_quiz(message: Message):
         correct_idx = max(0, min(3, int(parts[5]) - 1))
         reward = float(parts[6])
     except ValueError:
-        await message.answer("❌ Vérifiez le numéro de la bonne réponse (1 à 4) et le montant.")
+        await message.answer("❌ Vérifiez le numéro de la bonne réponse (1 à 4) et le gain.")
         return
 
     quiz_obj = {
@@ -570,17 +679,7 @@ async def cmd_quiz(message: Message):
         "reward": reward,
     }
     set_cfg("quiz", json.dumps(quiz_obj, ensure_ascii=False))
-    await message.answer(f"✅ Nouveau quiz publié en direct sur B2K Pay (+{reward:.0f} HTG) !")
-
-
-@dp.message(Command("stats"))
-async def cmd_stats(message: Message):
-    if not is_authorized_admin(message.chat.id):
-        return
-    with get_db() as conn:
-        u_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        tot_bal = conn.execute("SELECT COALESCE(SUM(balance), 0) FROM users").fetchone()[0]
-    await message.answer(f"📊 Statistiques B2K Pay\n• Membres inscrits : {u_count}\n• Total soldes actifs : {tot_bal:.0f} HTG")
+    await message.answer(f"✅ Quiz du jour mis à jour (+{reward:.0f} HTG) !")
 
 
 @dp.callback_query(F.data.startswith("adm:"))
@@ -597,7 +696,7 @@ async def cb_admin_action(callback: CallbackQuery):
         if not tx:
             await callback.answer("Transaction introuvable.")
             return
-        if tx["status"] not in ("En attente admin", "Vérification admin", "Mission en cours", "En attente envoi"):
+        if tx["status"] not in ("En attente admin", "Vérification admin", "Tâche en cours", "Mission en cours", "En attente (~2h)"):
             await callback.answer("Déjà traité.")
             return
 
@@ -637,13 +736,17 @@ async def cb_admin_action(callback: CallbackQuery):
             status_label = "❌ REFUSÉ"
 
     await callback.answer(status_label)
-    await callback.message.edit_text((callback.message.text or "") + f"\n\nStatut : {status_label}")
+    base_txt = callback.message.caption or callback.message.text or ""
+    if callback.message.caption is not None:
+        await callback.message.edit_caption(caption=base_txt + f"\n\nStatut : {status_label}")
+    else:
+        await callback.message.edit_text(text=base_txt + f"\n\nStatut : {status_label}")
 
 
 # ───────────────────────────── Lancement Serveur + Bot ─────────────────────────────
 async def run_bot():
     if not bot:
-        log.warning("BOT_TOKEN non défini : le serveur web tourne seul sans bot Telegram.")
+        log.warning("BOT_TOKEN non défini : le serveur web tourne seul.")
         return
     while True:
         try:
@@ -657,7 +760,7 @@ async def run_bot():
 
 async def main():
     init_db()
-    app = web.Application()
+    app = web.Application(client_max_size=10 * 1024 * 1024)
     app.router.add_get("/", handle_index)
     app.router.add_get("/webapp", handle_index)
     app.router.add_get("/health", handle_health)
