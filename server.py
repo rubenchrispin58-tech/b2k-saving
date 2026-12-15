@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -27,6 +28,7 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 PORT = int(os.getenv("PORT", "10000"))
 ADMIN_PIN = os.getenv("ADMIN_PIN", "b2k 2001").strip().lower()
 MERCHANT_NATCASH = "+509 4352-8461"
+AUTO_VIP_THRESHOLD = 1000.0
 
 BASE_DIR = Path(__file__).parent
 DB_PATH = BASE_DIR / "b2k_pay.db"
@@ -58,6 +60,7 @@ def init_db():
                 missions_earned REAL DEFAULT 0,
                 active_task_locked INTEGER DEFAULT 0,
                 quiz_answered_id TEXT DEFAULT '',
+                special_offer TEXT DEFAULT '',
                 created_at INTEGER NOT NULL
             );
 
@@ -90,9 +93,12 @@ def init_db():
             """
         )
 
-        # Migration douce si une table tasks existait déjà sans photo_b64
-        cols = [r["name"] for r in conn.execute("PRAGMA table_info(tasks)").fetchall()]
-        if "photo_b64" not in cols:
+        u_cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+        if "special_offer" not in u_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN special_offer TEXT DEFAULT ''")
+
+        t_cols = [r["name"] for r in conn.execute("PRAGMA table_info(tasks)").fetchall()]
+        if "photo_b64" not in t_cols:
             conn.execute("ALTER TABLE tasks ADD COLUMN photo_b64 TEXT DEFAULT ''")
 
         defaults = {
@@ -149,6 +155,15 @@ def set_cfg(key: str, value: str):
         )
 
 
+def sync_auto_vip_offer(conn: sqlite3.Connection, uid: int):
+    row = conn.execute("SELECT balance, special_offer FROM users WHERE id = ?", (uid,)).fetchone()
+    if not row:
+        return
+    if float(row["balance"]) >= AUTO_VIP_THRESHOLD and not (row["special_offer"] or "").strip():
+        offer_text = "Offre VIP automatique : investissez 1 250 HTG et recevez 2 800 HTG après validation."
+        conn.execute("UPDATE users SET special_offer = ? WHERE id = ?", (offer_text, uid))
+
+
 def hash_password(password: str, salt: str | None = None) -> str:
     salt = salt or secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
@@ -186,6 +201,7 @@ def serialize_user(conn: sqlite3.Connection, user_row: sqlite3.Row) -> dict:
         "missionsEarned": round(float(user_row["missions_earned"]), 2),
         "activeTaskLocked": bool(user_row["active_task_locked"]),
         "quizAnsweredId": user_row["quiz_answered_id"] or "",
+        "specialOffer": user_row["special_offer"] or "",
         "transactions": [
             {
                 "id": r["id"],
@@ -302,7 +318,7 @@ async def api_register(request: web.Request):
             status=409,
         )
 
-    await notify_admin(f"🆕 Nouveau compte B2K Pay\n• Nom : {name}\n• NatCash : +509 {phone}")
+    await notify_admin(f"🆕 #{name} a créé un compte B2K Pay\n• NatCash : +509 {phone}")
     return web.json_response({"ok": True, "user": payload})
 
 
@@ -316,6 +332,7 @@ async def api_login(request: web.Request):
         if not user or not verify_password(password, user["pw_hash"]):
             return web.json_response({"ok": False, "error": "Numéro NatCash ou mot de passe incorrect."}, status=401)
 
+        sync_auto_vip_offer(conn, user["id"])
         new_token = secrets.token_urlsafe(32)
         conn.execute("UPDATE users SET session_token = ? WHERE id = ?", (new_token, user["id"]))
         user = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
@@ -330,6 +347,8 @@ async def api_me(request: web.Request):
         user = user_by_token(conn, token)
         if not user:
             return web.json_response({"ok": False, "error": "Session expirée"}, status=401)
+        sync_auto_vip_offer(conn, user["id"])
+        user = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
         return web.json_response({"ok": True, "user": serialize_user(conn, user)})
 
 
@@ -383,7 +402,7 @@ async def api_submit(request: web.Request):
                 updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
                 asyncio.create_task(
                     notify_admin(
-                        f"🧠 Quiz réussi (validation en cours)\n• Membre : {user['name']} (+509 {user['phone']})\n• Gain : +{reward:.0f} HTG",
+                        f"🧠 #{user['name']} a réussi le quiz\n• NatCash : +509 {user['phone']}\n• Gain : +{reward:.0f} HTG",
                         tx_id=tx_id,
                     )
                 )
@@ -405,7 +424,7 @@ async def api_submit(request: web.Request):
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"📸 Tâche en cours — Photo reçue\n• Membre : {user['name']} (+509 {user['phone']})\n• Tâche : {title}\n• Gain prévu : +{reward:.0f} HTG\n• Détail : {proof}",
+                    f"📸 #{user['name']} — Tâche en cours (photo reçue)\n• Mission : {title}\n• Gain prévu : +{reward:.0f} HTG\n• Détail : {proof}",
                     tx_id=tx_id,
                     photo_bytes=photo_bytes,
                     filename=photo_name,
@@ -430,7 +449,7 @@ async def api_submit(request: web.Request):
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"💰 Dépôt NatCash avec transcode\n• Membre : {user['name']} (+509 {user['phone']})\n• Montant : {amount:.0f} HTG\n• Transcode : {transcode}",
+                    f"💰 #{user['name']} veut déposer via NatCash\n• Montant : {amount:.0f} HTG\n• Transcode : {transcode}",
                     tx_id=tx_id,
                     photo_bytes=photo_bytes,
                     filename=photo_name,
@@ -439,9 +458,10 @@ async def api_submit(request: web.Request):
             return web.json_response({"ok": True, "user": updated})
 
         if op_type == "plan":
-            plan_name = (data.get("planName") or "Pack VIP").strip()
+            plan_name = (data.get("planName") or "Pack VIP 500 HTG").strip()
+            item_name = (data.get("itemName") or "Montre Rolex Partner").strip()
             cost = float(data.get("cost", 500))
-            total_return = float(data.get("totalReturn", 650))
+            total_return = float(data.get("totalReturn", 800))
             if float(user["balance"]) < cost:
                 return web.json_response({"ok": False, "error": f"Solde insuffisant ({cost:.0f} HTG requis)."}, status=400)
             conn.execute(
@@ -453,11 +473,11 @@ async def api_submit(request: web.Request):
                 (
                     uid,
                     "plan",
-                    f"Pack : {plan_name}",
+                    f"{plan_name} · {item_name}",
                     -cost,
-                    f"PACK-{now % 10000}",
-                    "Mission en cours",
-                    json.dumps({"totalReturn": total_return}),
+                    f"VIP-{now % 10000}",
+                    "VIP payé — attente tâche",
+                    json.dumps({"totalReturn": total_return, "itemName": item_name}),
                     now,
                 ),
             )
@@ -465,7 +485,7 @@ async def api_submit(request: web.Request):
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"📦 Pack VIP activé\n• Membre : {user['name']} (+509 {user['phone']})\n• Pack : {plan_name} ({cost:.0f} HTG)\n• Retour prévu : {total_return:.0f} HTG",
+                    f"📦 #{user['name']} achète / active {plan_name}\n• Article : {item_name}\n• Montant : {cost:.0f} HTG → Retour prévu : {total_return:.0f} HTG\n• VIP payé avec succès — attente de la tâche à vérifier.",
                     tx_id=tx_id,
                 )
             )
@@ -476,7 +496,7 @@ async def api_submit(request: web.Request):
             holder_name = (data.get("holderName") or "").strip()
             phone = normalize_phone(data.get("phone") or user["phone"])
             if bool(user["active_task_locked"]):
-                return web.json_response({"ok": False, "error": "Retrait bloqué : terminez la tâche de votre pack en cours."}, status=400)
+                return web.json_response({"ok": False, "error": "Retrait bloqué : attendez la fin de votre tâche VIP en cours."}, status=400)
             if amount < 500 or amount > float(user["balance"]) or len(phone) != 8 or len(holder_name) < 2:
                 return web.json_response(
                     {"ok": False, "error": "Minimum 500 HTG, nom du titulaire NatCash et numéro à 8 chiffres requis."},
@@ -501,7 +521,7 @@ async def api_submit(request: web.Request):
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"💸 Demande de retrait NatCash (~2h)\n• Membre : {user['name']} (+509 {user['phone']})\n• Titulaire NatCash : {holder_name}\n• Numéro à payer : +509 {phone}\n• Montant : {amount:.0f} HTG",
+                    f"💸 #{user['name']} demande un retrait NatCash (~2h)\n• Titulaire NatCash : {holder_name}\n• Numéro : +509 {phone}\n• Montant : {amount:.0f} HTG",
                     tx_id=tx_id,
                 )
             )
@@ -538,9 +558,9 @@ async def cmd_admin(message: Message):
     await message.answer(
         "✅ Accès Administrateur B2K Pay actif !\n\n"
         "Commandes disponibles :\n"
-        "• `/membres` — Voir tous les inscrits, leur solde (repérer les gros soldes / spéciale 30 %)\n"
+        "• `/membres` — Voir tous les inscrits et leur solde\n"
         "• `/historique` — Voir les dépôts & retraits classés (Validés vs Non validés)\n"
-        "• `/tache Titre | Lien | GainHTG` — Publie une tâche (tu peux joindre une photo directement dans le message)\n"
+        "• `/tache Titre | Lien | GainHTG` — Publie une tâche (photo jointe acceptée)\n"
         "• `/quiz Question | A | B | C | D | Bonne(1-4) | GainHTG`\n"
         "• `/annonce Texte` — Met à jour la bannière du site",
         parse_mode="Markdown",
@@ -552,7 +572,7 @@ async def cmd_membres(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
     with get_db() as conn:
-        rows = conn.execute("SELECT name, phone, balance, pending, missions_earned FROM users ORDER BY balance DESC, id DESC LIMIT 30").fetchall()
+        rows = conn.execute("SELECT id, name, phone, balance, pending, missions_earned FROM users ORDER BY balance DESC, id DESC LIMIT 30").fetchall()
     if not rows:
         await message.answer("Aucun membre inscrit pour le moment.")
         return
@@ -560,7 +580,7 @@ async def cmd_membres(message: Message):
     lines = ["👥 Membres B2K Pay (classés par solde) :\n"]
     for idx, r in enumerate(rows, 1):
         lines.append(
-            f"{idx}. {r['name']} (+509 {r['phone']}) — Solde : {float(r['balance']):.0f} HTG | Attente : {float(r['pending']):.0f} HTG"
+            f"{idx}. #{r['name']} (ID {r['id']} · +509 {r['phone']}) — Solde : {float(r['balance']):.0f} HTG | Attente : {float(r['pending']):.0f} HTG"
         )
     await message.answer("\n".join(lines))
 
@@ -585,7 +605,7 @@ async def cmd_historique(message: Message):
     valides = []
     non_valides = []
     for r in rows:
-        entry = f"• #{r['id']} [{r['tx_type'].upper()}] {r['name']} (+509 {r['phone']}) : {float(r['amount']):+.0f} HTG | Réf: {r['ref']} | {r['status']}"
+        entry = f"• #{r['id']} [{r['tx_type'].upper()}] #{r['name']} (+509 {r['phone']}) : {float(r['amount']):+.0f} HTG | Réf: {r['ref']} | {r['status']}"
         if "Approuvé" in r["status"]:
             valides.append(entry)
         else:
@@ -639,7 +659,6 @@ async def cmd_tache(message: Message):
         file_info = await bot.get_file(largest.file_id)
         buf = await bot.download_file(file_info.file_path)
         if buf:
-            import base64
             photo_b64 = "data:image/jpeg;base64," + base64.b64encode(buf.read()).decode("ascii")
 
     with get_db() as conn:
@@ -696,7 +715,7 @@ async def cb_admin_action(callback: CallbackQuery):
         if not tx:
             await callback.answer("Transaction introuvable.")
             return
-        if tx["status"] not in ("En attente admin", "Vérification admin", "Tâche en cours", "Mission en cours", "En attente (~2h)"):
+        if tx["status"] not in ("En attente admin", "Vérification admin", "Tâche en cours", "VIP payé — attente tâche", "En attente (~2h)"):
             await callback.answer("Déjà traité.")
             return
 
@@ -718,17 +737,21 @@ async def cb_admin_action(callback: CallbackQuery):
                     (amt, amt, uid),
                 )
             elif tx_type == "plan":
-                ret = float(meta.get("totalReturn", 0))
+                ret = float(meta.get("totalReturn", 800))
                 conn.execute(
                     "UPDATE users SET balance = balance + ?, active_task_locked = 0 WHERE id = ?",
                     (ret, uid),
                 )
+            sync_auto_vip_offer(conn, uid)
             conn.execute("UPDATE transactions SET status = 'Approuvé ✅' WHERE id = ?", (tx_id,))
             status_label = "✅ APPROUVÉ"
         else:
             if tx_type in ("quiz", "task", "deposit"):
                 amt = float(meta.get("reward", meta.get("amount", tx["amount"])))
                 conn.execute("UPDATE users SET pending = MAX(0, pending - ?) WHERE id = ?", (amt, uid))
+            elif tx_type == "plan":
+                amt = float(abs(tx["amount"]))
+                conn.execute("UPDATE users SET balance = balance + ?, active_task_locked = 0 WHERE id = ?", (amt, uid))
             elif tx_type == "withdraw":
                 amt = float(meta.get("amount", abs(tx["amount"])))
                 conn.execute("UPDATE users SET balance = balance + ? WHERE id = ?", (amt, uid))
