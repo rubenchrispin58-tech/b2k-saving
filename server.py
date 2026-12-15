@@ -38,6 +38,7 @@ TELEGRAM_ADMIN_URL = "https://t.me/b2k_pay"
 SIGNUP_BONUS = 100.0
 MIN_DEPOSIT = 150.0
 AUTO_VIP_THRESHOLD = 1000.0
+DAILY_BACKUP_SECONDS = 86400
 
 BASE_DIR = Path(__file__).parent
 DB_PATH = BASE_DIR / "b2k_pay.db"
@@ -137,6 +138,8 @@ def init_db():
             "authorized_admins": json.dumps(ENV_ALLOWED_ADMINS),
             "bot_msg_history": "[]",
             "auto_delete": "on",
+            "auto_backup_daily": "off",
+            "last_backup_at": "0",
             "quiz": json.dumps(
                 {
                     "id": "q1",
@@ -328,6 +331,240 @@ def user_by_token(conn: sqlite3.Connection, token: str) -> sqlite3.Row | None:
     if not token:
         return None
     return conn.execute("SELECT * FROM users WHERE session_token = ?", (token,)).fetchone()
+
+
+# ───────────────────────────── Export & Restauration JSON ─────────────────────────────
+def build_backup_payload() -> dict:
+    with get_db() as conn:
+        return {
+            "users": [dict(r) for r in conn.execute("SELECT * FROM users").fetchall()],
+            "transactions": [dict(r) for r in conn.execute("SELECT * FROM transactions").fetchall()],
+            "site_config": [dict(r) for r in conn.execute("SELECT * FROM site_config").fetchall()],
+            "tasks": [dict(r) for r in conn.execute("SELECT * FROM tasks").fetchall()],
+            "vip_packs": [dict(r) for r in conn.execute("SELECT * FROM vip_packs").fetchall()],
+        }
+
+
+def apply_backup_payload(raw: dict) -> tuple[int, int]:
+    if not isinstance(raw, dict):
+        raise ValueError("Format JSON invalide : un objet JSON est attendu.")
+
+    with get_db() as conn:
+        for cfg in raw.get("site_config", []):
+            if "key" in cfg and "value" in cfg:
+                conn.execute(
+                    "INSERT INTO site_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (str(cfg["key"]), str(cfg["value"])),
+                )
+
+        for t in raw.get("tasks", []):
+            if "title" in t and "reward" in t:
+                if t.get("id") is not None:
+                    conn.execute(
+                        """
+                        INSERT INTO tasks (id, title, description, reward, link, photo_b64, active)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(id) DO UPDATE SET
+                            title=excluded.title,
+                            description=excluded.description,
+                            reward=excluded.reward,
+                            link=excluded.link,
+                            photo_b64=excluded.photo_b64,
+                            active=excluded.active
+                        """,
+                        (
+                            int(t["id"]),
+                            str(t["title"]),
+                            str(t.get("description", "")),
+                            float(t["reward"]),
+                            str(t.get("link", "")),
+                            str(t.get("photo_b64", "")),
+                            int(t.get("active", 1)),
+                        ),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO tasks (title, description, reward, link, photo_b64, active) VALUES (?, ?, ?, ?, ?, ?)",
+                        (
+                            str(t["title"]),
+                            str(t.get("description", "")),
+                            float(t["reward"]),
+                            str(t.get("link", "")),
+                            str(t.get("photo_b64", "")),
+                            int(t.get("active", 1)),
+                        ),
+                    )
+
+        for v in raw.get("vip_packs", []):
+            if "name" in v and "cost" in v:
+                if v.get("id") is not None:
+                    conn.execute(
+                        """
+                        INSERT INTO vip_packs (id, name, item_name, cost, profit, total_return, photo_b64, active)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(id) DO UPDATE SET
+                            name=excluded.name,
+                            item_name=excluded.item_name,
+                            cost=excluded.cost,
+                            profit=excluded.profit,
+                            total_return=excluded.total_return,
+                            photo_b64=excluded.photo_b64,
+                            active=excluded.active
+                        """,
+                        (
+                            int(v["id"]),
+                            str(v["name"]),
+                            str(v.get("item_name", v["name"])),
+                            float(v["cost"]),
+                            float(v.get("profit", 0)),
+                            float(v.get("total_return", v["cost"])),
+                            str(v.get("photo_b64", "")),
+                            int(v.get("active", 1)),
+                        ),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO vip_packs (name, item_name, cost, profit, total_return, photo_b64, active) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            str(v["name"]),
+                            str(v.get("item_name", v["name"])),
+                            float(v["cost"]),
+                            float(v.get("profit", 0)),
+                            float(v.get("total_return", v["cost"])),
+                            str(v.get("photo_b64", "")),
+                            int(v.get("active", 1)),
+                        ),
+                    )
+
+        users_list = raw.get("users", [])
+        for u in users_list:
+            phone = normalize_phone(str(u.get("phone", "")))
+            if len(phone) != 8 or not u.get("name") or not u.get("pw_hash"):
+                continue
+
+            existing = conn.execute("SELECT id FROM users WHERE phone = ?", (phone,)).fetchone()
+            if existing:
+                conn.execute(
+                    """
+                    UPDATE users SET
+                        name = ?, pw_hash = ?, session_token = ?, balance = ?, pending = ?,
+                        missions_earned = ?, active_task_locked = ?, quiz_answered_id = ?,
+                        special_offer = ?, completed_packs = ?
+                    WHERE phone = ?
+                    """,
+                    (
+                        str(u["name"]),
+                        str(u["pw_hash"]),
+                        u.get("session_token"),
+                        float(u.get("balance", 0)),
+                        float(u.get("pending", 0)),
+                        float(u.get("missions_earned", 0)),
+                        int(u.get("active_task_locked", 0)),
+                        str(u.get("quiz_answered_id", "")),
+                        str(u.get("special_offer", "")),
+                        str(u.get("completed_packs", "[]")),
+                        phone,
+                    ),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO users (
+                        name, phone, pw_hash, session_token, balance, pending,
+                        missions_earned, active_task_locked, quiz_answered_id,
+                        special_offer, completed_packs, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        str(u["name"]),
+                        phone,
+                        str(u["pw_hash"]),
+                        u.get("session_token"),
+                        float(u.get("balance", 100)),
+                        float(u.get("pending", 0)),
+                        float(u.get("missions_earned", 0)),
+                        int(u.get("active_task_locked", 0)),
+                        str(u.get("quiz_answered_id", "")),
+                        str(u.get("special_offer", "")),
+                        str(u.get("completed_packs", "[]")),
+                        int(u.get("created_at") or time.time()),
+                    ),
+                )
+
+        phone_to_id = {
+            r["phone"]: r["id"] for r in conn.execute("SELECT id, phone FROM users").fetchall()
+        }
+        old_id_to_phone = {}
+        for u in users_list:
+            if "id" in u and u.get("phone"):
+                old_id_to_phone[u["id"]] = normalize_phone(str(u["phone"]))
+
+        tx_list = raw.get("transactions", [])
+        restored_tx = 0
+        if tx_list:
+            conn.execute("DELETE FROM transactions")
+            for tx in tx_list:
+                phone = old_id_to_phone.get(tx.get("user_id"))
+                new_uid = phone_to_id.get(phone) if phone else None
+                if new_uid:
+                    conn.execute(
+                        """
+                        INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            new_uid,
+                            str(tx.get("tx_type", "bonus")),
+                            str(tx.get("label", "Opération")),
+                            float(tx.get("amount", 0)),
+                            str(tx.get("ref", "RESTORE")),
+                            str(tx.get("status", "Approuvé ✅")),
+                            str(tx.get("meta", "{}")),
+                            int(tx.get("created_at") or time.time()),
+                        ),
+                    )
+                    restored_tx += 1
+
+        return len(phone_to_id), restored_tx
+
+
+async def send_backup_to_admins(prefix_label: str = "📦 Sauvegarde B2K Pay"):
+    if not bot:
+        return
+    admins = get_authorized_admins()
+    if not admins:
+        return
+    payload = build_backup_payload()
+    raw_json = json.dumps(payload, ensure_ascii=False, indent=2)
+    doc = BufferedInputFile(raw_json.encode("utf-8"), filename="backup_b2k.json")
+    caption = (
+        f"{prefix_label} ({len(payload['users'])} comptes, {len(payload['transactions'])} transactions).\n"
+        f"Gardez ce fichier en lieu sûr."
+    )
+    for adm_str in admins:
+        try:
+            await bot.send_document(chat_id=int(adm_str), document=doc, caption=caption)
+        except Exception as exc:
+            log.warning("Erreur envoi sauvegarde admin %s : %s", adm_str, exc)
+
+
+async def daily_backup_loop():
+    while True:
+        try:
+            await asyncio.sleep(60)
+            if not bot:
+                continue
+            if get_cfg("auto_backup_daily", "off") != "on":
+                continue
+            now = int(time.time())
+            last_at = int(get_cfg("last_backup_at", "0") or "0")
+            if now - last_at >= DAILY_BACKUP_SECONDS:
+                set_cfg("last_backup_at", str(now))
+                await send_backup_to_admins("🕒 Sauvegarde automatique quotidienne B2K Pay")
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("Erreur boucle sauvegarde quotidienne : %s", exc)
 
 
 def main_menu_keyboard() -> InlineKeyboardMarkup:
@@ -711,6 +948,56 @@ async def api_submit(request: web.Request):
     return web.json_response({"ok": False, "error": "Action inconnue"}, status=400)
 
 
+async def api_admin_export(request: web.Request):
+    pin = (request.query.get("pin") or request.headers.get("X-Admin-Pin") or "").strip().lower()
+    if pin != ADMIN_PIN:
+        return web.json_response({"ok": False, "error": "PIN admin invalide."}, status=401)
+    payload = build_backup_payload()
+    return web.json_response(payload, dumps=lambda obj: json.dumps(obj, ensure_ascii=False, indent=2))
+
+
+async def api_admin_restore(request: web.Request):
+    pin = (request.query.get("pin") or request.headers.get("X-Admin-Pin") or "").strip().lower()
+    body_text = ""
+
+    if request.content_type.startswith("multipart/"):
+        reader = await request.multipart()
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.name == "pin":
+                pin = (await part.text()).strip().lower()
+            elif part.name in ("file", "backup", "json"):
+                raw_bytes = await part.read(decode=False)
+                body_text = raw_bytes.decode("utf-8", errors="replace")
+    else:
+        raw_body = await request.text()
+        body_text = raw_body.strip()
+        try:
+            maybe_obj = json.loads(body_text)
+            if isinstance(maybe_obj, dict) and "pin" in maybe_obj and "users" not in maybe_obj:
+                pin = str(maybe_obj.get("pin", "")).strip().lower()
+                body_text = json.dumps(maybe_obj.get("data", {}))
+        except Exception:
+            pass
+
+    if pin != ADMIN_PIN:
+        return web.json_response({"ok": False, "error": "PIN admin invalide."}, status=401)
+
+    try:
+        parsed = json.loads(body_text)
+        users_count, tx_count = apply_backup_payload(parsed)
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": f"Erreur de restauration : {exc}"}, status=400)
+
+    return web.json_response({
+        "ok": True,
+        "usersRestored": users_count,
+        "transactionsRestored": tx_count,
+    })
+
+
 # ───────────────────────────── Helpers Photo & Telegram ─────────────────────────────
 async def _extract_photo_data_url(message: Message) -> str | None:
     if not bot:
@@ -779,6 +1066,91 @@ async def cmd_menu(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
     await send_admin_reply(message, "🎛️ Menu B2K Pay :", reply_markup=main_menu_keyboard())
+
+
+@dp.message(Command("sauvegarde"))
+async def cmd_sauvegarde(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    arg = (message.text or "")[len("/sauvegarde") :].strip().lower()
+    cur = get_cfg("auto_backup_daily", "off")
+
+    if arg in ("on", "actif", "activer", "1"):
+        nxt = "on"
+    elif arg in ("off", "inactif", "desactiver", "désactiver", "0"):
+        nxt = "off"
+    else:
+        nxt = "off" if cur == "on" else "on"
+
+    set_cfg("auto_backup_daily", nxt)
+    if nxt == "on":
+        set_cfg("last_backup_at", str(int(time.time())))
+        await send_admin_reply(
+            message,
+            "💾 Sauvegarde automatique quotidienne ACTIVÉE (toutes les 24h).\nEnvoi d'une sauvegarde immédiate...",
+            reply_markup=main_menu_keyboard(),
+        )
+        await send_backup_to_admins("💾 Sauvegarde B2K Pay (activation)")
+    else:
+        await send_admin_reply(
+            message,
+            "💾 Sauvegarde automatique quotidienne DÉSACTIVÉE.",
+            reply_markup=main_menu_keyboard(),
+        )
+
+
+@dp.message(Command("exportjson"))
+async def cmd_exportjson(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    payload = build_backup_payload()
+    raw_json = json.dumps(payload, ensure_ascii=False, indent=2)
+    doc = BufferedInputFile(raw_json.encode("utf-8"), filename="backup_b2k.json")
+    await message.answer_document(
+        document=doc,
+        caption=f"📦 Sauvegarde B2K Pay ({len(payload['users'])} comptes, {len(payload['transactions'])} transactions).\nGardez ce fichier en lieu sûr.",
+    )
+
+
+@dp.message(Command("restorejson"))
+async def cmd_restorejson(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+
+    json_text = ""
+    reply = message.reply_to_message
+
+    if reply and reply.document and bot:
+        file_info = await bot.get_file(reply.document.file_id)
+        buf = await bot.download_file(file_info.file_path)
+        json_text = buf.read().decode("utf-8", errors="replace")
+    elif reply and reply.text:
+        json_text = reply.text.strip()
+    else:
+        raw_after_cmd = (message.text or "")[len("/restorejson") :].strip()
+        if raw_after_cmd:
+            json_text = raw_after_cmd
+
+    if not json_text:
+        await send_admin_reply(
+            message,
+            "Répondez avec `/restorejson` à un message ou fichier JSON de sauvegarde (ou collez le JSON après `/restorejson`).",
+            reply_markup=main_menu_keyboard(),
+        )
+        return
+
+    try:
+        parsed = json.loads(json_text)
+        users_count, tx_count = apply_backup_payload(parsed)
+    except Exception as exc:
+        await send_admin_reply(message, f"❌ Échec de la restauration : {exc}", reply_markup=main_menu_keyboard())
+        return
+
+    await send_admin_reply(
+        message,
+        f"✅ Restauration réussie : {users_count} comptes et {tx_count} transactions remis dans la base.",
+        reply_markup=main_menu_keyboard(),
+    )
 
 
 @dp.message(Command("setphoto"))
@@ -1281,6 +1653,7 @@ async def run_bot():
     if not bot:
         log.warning("BOT_TOKEN non défini : le serveur web tourne seul.")
         return
+    asyncio.create_task(daily_backup_loop())
     while True:
         try:
             await dp.start_polling(bot, drop_pending_updates=True)
@@ -1302,6 +1675,8 @@ async def main():
     app.router.add_post("/api/login", api_login)
     app.router.add_get("/api/me", api_me)
     app.router.add_post("/api/submit", api_submit)
+    app.router.add_get("/api/admin/export", api_admin_export)
+    app.router.add_post("/api/admin/restore", api_admin_restore)
 
     runner = web.AppRunner(app)
     await runner.setup()
