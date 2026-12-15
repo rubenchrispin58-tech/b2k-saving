@@ -136,6 +136,18 @@
     .alert-box { padding: 11px 13px; border-radius: 10px; font-size: 12.5px; margin-bottom: 12px; border: 1px solid; }
     .alert-info { background: #f8fafc; border-color: var(--border); color: #334155; }
     .alert-offer { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+    .slide-track {
+      width: 100%; height: 48px; background: #f3f4f6; border: 1px solid var(--border);
+      border-radius: 999px; position: relative; padding: 4px; margin-top: 10px; user-select: none;
+    }
+    .slide-hint {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      font-size: 12.5px; font-weight: 600; color: var(--muted); pointer-events: none;
+    }
+    .slide-thumb {
+      width: 40px; height: 40px; border-radius: 999px; background: var(--emerald); color: #fff;
+      display: grid; place-items: center; font-weight: 700; position: relative; z-index: 2; cursor: pointer;
+    }
     .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border); }
     .tx-item:last-child { border-bottom: none; }
     .tabbar {
@@ -175,9 +187,9 @@
     <div class="pill-balance" id="topBalance">0 HTG</div>
   </header>
 
-  <div class="notice-bar">
+  <div class="notice-bar" id="noticeBar" style="display:none;">
     <span class="notice-tag">INFO</span>
-    <span id="announcementText" style="flex:1;">Bienvenue sur B2K Pay — Dépôts NatCash avec transcode & photo · Retraits min. 500 HTG (~2h).</span>
+    <span id="announcementText" style="flex:1;"></span>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -257,7 +269,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Missions avec capture photo & Quiz</h3>
-            <p class="card-sub">Abonnements YouTube, TikTok et quiz : ouvrez le lien puis envoyez votre capture.</p>
+            <p class="card-sub">Ouvrez le lien puis envoyez votre capture photo pour validation.</p>
           </div>
           <span class="reward-pill">+5 à +50 HTG</span>
         </div>
@@ -268,7 +280,7 @@
         <div class="card-header">
           <div>
             <h3 class="card-title">Packs Marchands VIP</h3>
-            <p class="card-sub">Pack 500 HTG → 800 HTG après validation de la commande/achat partenaire.</p>
+            <p class="card-sub">Ajoutez au panier, confirmez et glissez pour commander. Validation sous ~2h.</p>
           </div>
           <span class="status-pill">VIP</span>
         </div>
@@ -278,28 +290,30 @@
 
     <!-- 2. TÂCHES & QUIZ -->
     <section id="view-tasks" class="view">
-      <div class="section-label">QUIZ DU JOUR</div>
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3 class="card-title" id="quizQuestion">Chargement du quiz...</h3>
-            <p class="card-sub">Choisissez la bonne réponse puis validez.</p>
+      <div id="quizSection">
+        <div class="section-label">QUIZ DU JOUR</div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title" id="quizQuestion">Chargement du quiz...</h3>
+              <p class="card-sub">Choisissez la bonne réponse puis validez.</p>
+            </div>
+            <span class="reward-pill" id="quizReward">+15 HTG</span>
           </div>
-          <span class="reward-pill" id="quizReward">+15 HTG</span>
+          <div id="quizOptions"></div>
+          <button class="btn btn-primary" style="margin-top:12px;" onclick="submitQuiz()">Valider ma réponse</button>
         </div>
-        <div id="quizOptions"></div>
-        <button class="btn btn-primary" style="margin-top:12px;" onclick="submitQuiz()">Valider ma réponse</button>
       </div>
 
-      <div class="section-label">TÂCHES DISPONIBLES (5 À 50 HTG)</div>
+      <div class="section-label">TÂCHES DISPONIBLES</div>
       <div id="tasksList"></div>
     </section>
 
     <!-- 3. PACKS VIP -->
     <section id="view-plans" class="view">
-      <div class="section-label">PROGRAMME VIP & SIMULATION ACHAT</div>
+      <div class="section-label">PROGRAMME VIP & PANIER</div>
       <div class="alert-box alert-info">
-        Après paiement d'un pack VIP (ex. 500 HTG → 800 HTG), le statut affiche <strong>VIP payé avec succès</strong> et vous invite à attendre quelques minutes pour la tâche d'achat/commande (ex. montre Rolex à ajouter/valider) avant vérification et versement.
+        Ajoutez l'article au panier, confirmez votre commande puis glissez pour valider. Statut : <strong>VIP payé avec succès — attendez quelques minutes pour recevoir la tâche</strong> (validation admin sous ~2h).
       </div>
       <div id="plansList"></div>
     </section>
@@ -352,16 +366,14 @@
 
       <div class="section-label">CONTACTER L'ADMINISTRATEUR</div>
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:4px;">Support direct B2K Pay</h3>
-        <p class="card-sub" style="margin-bottom:10px;">Besoin d'aide pour un dépôt, un retrait (~2h) ou une offre spéciale :</p>
-        <div style="margin-bottom:8px;">
-          <div>Telegram : <a class="blue-link" href="https://t.me/b2k_ruben" target="_blank" rel="noopener noreferrer">https://t.me/b2k_ruben</a></div>
-          <div>WhatsApp : <a class="blue-link" href="https://wa.me/50943528461" target="_blank" rel="noopener noreferrer">+509 43528461 (WhatsApp)</a></div>
+        <h3 class="card-title" style="margin-bottom:4px;">Support Telegram B2K Pay</h3>
+        <p class="card-sub" style="margin-bottom:10px;">
+          Contact officiel (+509 4171 9673 · @b2k_pay) :[span_2](start_span)[span_2](end_span)
+        </p>
+        <div style="margin-bottom:10px;">
+          <a class="blue-link" id="tgProfileLink" href="https://t.me/b2k_pay" target="_blank" rel="noopener noreferrer">https://t.me/b2k_pay</a>
         </div>
-        <div class="btn-grid">
-          <a class="btn btn-blue" href="https://t.me/b2k_ruben" target="_blank" rel="noopener noreferrer">Ouvrir Telegram</a>
-          <a class="btn btn-emerald" href="https://wa.me/50943528461" target="_blank" rel="noopener noreferrer">Ouvrir WhatsApp</a>
-        </div>
+        <a class="btn btn-blue" id="tgProfileBtn" href="https://t.me/b2k_pay" target="_blank" rel="noopener noreferrer">Ouvrir Telegram</a>
       </div>
     </section>
 
@@ -401,25 +413,16 @@
       user: null,
       selectedQuizIndex: null,
       merchantNatcash: "+509 4352-8461",
-      announcement: "Bienvenue sur B2K Pay — Dépôts NatCash avec transcode & photo · Retraits min. 500 HTG (~2h).",
-      quiz: { id: "q1", question: "", options: [], correctIndex: 2, reward: 15 },
+      telegramUrl: "https://t.me/b2k_pay",
+      announcement: "",
+      quiz: null,
       tasks: [],
-      plans: [
-        {
-          id: "p1",
-          name: "Pack VIP 500 HTG",
-          cost: 500,
-          commission: 300,
-          totalReturn: 800,
-          itemName: "Montre Rolex Partner",
-          task: "VIP payé avec succès — attendez quelques minutes pour recevoir la tâche d'achat/commande (ex. montre Rolex à vérifier)."
-        }
-      ]
+      packs: []
     };
 
     function sanitizeUrl(raw) {
       const s = (raw || "").trim();
-      if (!s) return "https://youtube.com";
+      if (!s) return "";
       if (/^https?:\/\//i.test(s)) return s;
       return "https://" + s;
     }
@@ -491,7 +494,17 @@
     }
 
     function renderAll() {
-      document.getElementById("announcementText").textContent = STATE.announcement;
+      const nBar = document.getElementById("noticeBar");
+      if (STATE.announcement) {
+        nBar.style.display = "flex";
+        document.getElementById("announcementText").textContent = STATE.announcement;
+      } else {
+        nBar.style.display = "none";
+      }
+
+      document.getElementById("tgProfileLink").href = STATE.telegramUrl;
+      document.getElementById("tgProfileLink").textContent = STATE.telegramUrl;
+      document.getElementById("tgProfileBtn").href = STATE.telegramUrl;
 
       if (!STATE.user) {
         document.getElementById("bottomNav").style.display = "none";
@@ -513,7 +526,7 @@
       const offerBox = document.getElementById("specialOfferBox");
       if (u.specialOffer) {
         offerBox.style.display = "block";
-        offerBox.textContent = "⭐ Offre spéciale pour vous : " + u.specialOffer;
+        offerBox.textContent = "⭐ Offre spéciale : " + u.specialOffer;
       } else {
         offerBox.style.display = "none";
       }
@@ -524,7 +537,7 @@
 
       const lockEl = document.getElementById("lockNotice");
       if (u.activeTaskLocked) {
-        lockEl.textContent = "⚠️ VIP payé avec succès — attendez quelques minutes pour recevoir la tâche et validation.";
+        lockEl.textContent = "⚠️ VIP payé avec succès — attendez quelques minutes pour recevoir la tâche.";
         lockEl.style.color = "var(--amber)";
       } else if (u.balance < 500) {
         lockEl.textContent = `Il vous manque ${500 - u.balance} HTG pour atteindre le seuil de retrait (500 HTG).`;
@@ -534,17 +547,23 @@
         lockEl.style.color = "var(--emerald)";
       }
 
-      document.getElementById("quizQuestion").textContent = STATE.quiz.question;
-      document.getElementById("quizReward").textContent = "+" + STATE.quiz.reward + " HTG";
-      const qOpts = document.getElementById("quizOptions");
-      qOpts.innerHTML = "";
-      (STATE.quiz.options || []).forEach((opt, idx) => {
-        const btn = document.createElement("button");
-        btn.className = "quiz-option" + (STATE.selectedQuizIndex === idx ? " selected" : "");
-        btn.innerHTML = `<span>${String.fromCharCode(65 + idx)}. ${opt}</span><span>${STATE.selectedQuizIndex === idx ? "●" : ""}</span>`;
-        btn.onclick = () => { STATE.selectedQuizIndex = idx; renderAll(); };
-        qOpts.appendChild(btn);
-      });
+      const quizSec = document.getElementById("quizSection");
+      if (STATE.quiz && STATE.quiz.question) {
+        quizSec.style.display = "block";
+        document.getElementById("quizQuestion").textContent = STATE.quiz.question;
+        document.getElementById("quizReward").textContent = "+" + STATE.quiz.reward + " HTG";
+        const qOpts = document.getElementById("quizOptions");
+        qOpts.innerHTML = "";
+        (STATE.quiz.options || []).forEach((opt, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "quiz-option" + (STATE.selectedQuizIndex === idx ? " selected" : "");
+          btn.innerHTML = `<span>${String.fromCharCode(65 + idx)}. ${opt}</span><span>${STATE.selectedQuizIndex === idx ? "●" : ""}</span>`;
+          btn.onclick = () => { STATE.selectedQuizIndex = idx; renderAll(); };
+          qOpts.appendChild(btn);
+        });
+      } else {
+        quizSec.style.display = "none";
+      }
 
       document.getElementById("tasksList").innerHTML = STATE.tasks.map(t => {
         const safeUrl = sanitizeUrl(t.link);
@@ -555,32 +574,30 @@
               <div>
                 <h3 class="card-title">${t.title}</h3>
                 <p class="card-sub">${t.desc}</p>
-                <a class="blue-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeUrl}</a>
+                ${safeUrl ? `<a class="blue-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeUrl}</a>` : ""}
               </div>
               <span class="reward-pill">+${t.reward} HTG</span>
             </div>
-            <div class="btn-grid-3">
-              <a class="btn btn-blue" href="${safeUrl}" target="_blank" rel="noopener noreferrer">Ouvrir lien</a>
-              <button class="btn btn-outline" onclick="copyText('${safeUrl.replace(/'/g, "\\'")}')">Copier lien</button>
+            <div class="${safeUrl ? "btn-grid-3" : "btn-grid"}">
+              ${safeUrl ? `<a class="btn btn-blue" href="${safeUrl}" target="_blank" rel="noopener noreferrer">Ouvrir lien</a>` : ""}
+              ${safeUrl ? `<button class="btn btn-outline" onclick="copyText('${safeUrl.replace(/'/g, "\\'")}')">Copier lien</button>` : ""}
               <button class="btn btn-primary" onclick="openProofModal('${t.id}')">Preuve photo</button>
             </div>
           </div>
         `;
       }).join("");
 
-      document.getElementById("plansList").innerHTML = STATE.plans.map(p => `
+      document.getElementById("plansList").innerHTML = STATE.packs.map(p => `
         <div class="card">
+          ${p.photo ? `<img src="${p.photo}" class="task-thumb" alt="${p.itemName}" />` : ""}
           <div class="card-header">
             <div>
-              <h3 class="card-title">${p.name} → ${p.totalReturn} HTG</h3>
-              <p class="card-sub">${p.task}</p>
+              <h3 class="card-title">${p.name} — ${p.itemName}</h3>
+              <p class="card-sub">Prix : <strong>${p.cost} HTG</strong> · Profit : <strong style="color:var(--emerald);">+${p.profit} HTG</strong> (Retour : ${p.totalReturn} HTG)</p>
             </div>
-            <span class="reward-pill">+${p.commission} HTG</span>
+            <span class="reward-pill">+${p.profit} HTG</span>
           </div>
-          <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">
-            Mise : <strong style="color:var(--ink);">${p.cost} HTG</strong> · Retour après validation : <strong style="color:var(--emerald);">${p.totalReturn} HTG</strong>
-          </div>
-          <button class="btn btn-primary" onclick="openVipBuyModal('${p.id}')">Payer ${p.cost} HTG & lancer l'achat (${p.itemName})</button>
+          <button class="btn btn-primary" onclick="openCartModal('${p.id}')">Ajouter au panier (${p.cost} HTG)</button>
         </div>
       `).join("");
 
@@ -601,6 +618,79 @@
           </div>
         `).join("");
       }
+    }
+
+    function openCartModal(packId) {
+      const p = STATE.packs.find(x => x.id === packId);
+      if (!p) return;
+      document.getElementById("modalContent").innerHTML = `
+        <h3 class="card-title" style="margin-bottom:4px;">Votre panier est ajouté</h3>
+        <p class="card-sub" style="margin-bottom:12px;">
+          Article : <strong>${p.itemName}</strong> · Montant : <strong>${p.cost} HTG</strong> · Profit prévu : <strong style="color:var(--emerald);">+${p.profit} HTG</strong>.
+        </p>
+        <div class="alert-box alert-info">
+          Veuillez confirmer que vous passez cette commande : glissez le bouton vert vers la droite pour envoyer la commande à l'administrateur (validation sous ~2h).
+        </div>
+        <div class="slide-track" id="slideTrack">
+          <div class="slide-hint">Glissez vers la droite pour commander →</div>
+          <div class="slide-thumb" id="slideThumb">→</div>
+        </div>
+      `;
+      document.getElementById("modalBackdrop").classList.add("open");
+      setupSlider(p);
+    }
+
+    function setupSlider(pack) {
+      const track = document.getElementById("slideTrack");
+      const thumb = document.getElementById("slideThumb");
+      let dragging = false;
+      let startX = 0;
+      let done = false;
+
+      const finishSlide = async () => {
+        if (!dragging || done) return;
+        dragging = false;
+        const maxMove = track.clientWidth - thumb.clientWidth - 8;
+        const curX = parseFloat(thumb.dataset.x || "0");
+        if (curX >= maxMove * 0.72) {
+          done = true;
+          thumb.style.transform = `translateX(${maxMove}px)`;
+          const data = await postAction({
+            type: "plan",
+            planName: pack.name,
+            itemName: pack.itemName,
+            cost: pack.cost,
+            totalReturn: pack.totalReturn
+          });
+          if (data) {
+            closeModal();
+            showToast("VIP payé avec succès — attendez quelques minutes pour recevoir la tâche.");
+          } else {
+            done = false;
+            thumb.style.transform = "translateX(0px)";
+            thumb.dataset.x = "0";
+          }
+        } else {
+          thumb.style.transform = "translateX(0px)";
+          thumb.dataset.x = "0";
+        }
+      };
+
+      const onMove = (clientX) => {
+        if (!dragging || done) return;
+        const maxMove = track.clientWidth - thumb.clientWidth - 8;
+        const dx = Math.max(0, Math.min(maxMove, clientX - startX));
+        thumb.style.transform = `translateX(${dx}px)`;
+        thumb.dataset.x = String(dx);
+      };
+
+      thumb.addEventListener("touchstart", (e) => { dragging = true; startX = e.touches[0].clientX - parseFloat(thumb.dataset.x || "0"); }, { passive: true });
+      window.addEventListener("touchmove", (e) => { if (dragging) onMove(e.touches[0].clientX); }, { passive: true });
+      window.addEventListener("touchend", finishSlide);
+
+      thumb.addEventListener("mousedown", (e) => { dragging = true; startX = e.clientX - parseFloat(thumb.dataset.x || "0"); });
+      window.addEventListener("mousemove", (e) => { if (dragging) onMove(e.clientX); });
+      window.addEventListener("mouseup", finishSlide);
     }
 
     function bindPhotoChooser(inputId, fileObj) {
@@ -661,7 +751,7 @@
     }
 
     async function submitQuiz() {
-      if (STATE.selectedQuizIndex === null) return showToast("Choisissez une option A, B, C ou D.");
+      if (STATE.selectedQuizIndex === null) return showToast("Choisissez une option.");
       const data = await postAction({ type: "quiz", selectedIndex: STATE.selectedQuizIndex });
       if (!data) return;
       showToast(data.correct ? "Bonne réponse ! Envoyé pour validation." : "Mauvaise réponse pour ce quiz.");
@@ -692,36 +782,6 @@
       if (data) {
         closeModal();
         showToast("Tâche en cours : photo envoyée à l'administrateur.");
-      }
-    }
-
-    function openVipBuyModal(planId) {
-      const p = STATE.plans.find(x => x.id === planId);
-      document.getElementById("modalContent").innerHTML = `
-        <h3 class="card-title" style="margin-bottom:4px;">Simulation d'achat VIP (${p.itemName})</h3>
-        <p class="card-sub" style="margin-bottom:12px;">
-          Article à ajouter/valider : <strong>${p.itemName}</strong> · Mise : <strong>${p.cost} HTG</strong> → Retour : <strong>${p.totalReturn} HTG</strong>.
-        </p>
-        <div class="alert-box alert-info">
-          Voulez-vous confirmer l'achat de <strong>${p.itemName}</strong> (${p.cost} HTG) ? Après validation, vous recevrez le statut <em>VIP payé avec succès — attendez quelques minutes pour recevoir la tâche</em>.
-        </div>
-        <button class="btn btn-emerald" onclick="confirmVipPlan('${p.id}')">Oui, acheter ${p.itemName} (${p.cost} HTG)</button>
-      `;
-      document.getElementById("modalBackdrop").classList.add("open");
-    }
-
-    async function confirmVipPlan(planId) {
-      const p = STATE.plans.find(x => x.id === planId);
-      const data = await postAction({
-        type: "plan",
-        planName: p.name,
-        itemName: p.itemName,
-        cost: p.cost,
-        totalReturn: p.totalReturn
-      });
-      if (data) {
-        closeModal();
-        showToast("VIP payé avec succès — attendez quelques minutes pour recevoir la tâche.");
       }
     }
 
@@ -797,10 +857,12 @@
         const stRes = await fetch("/api/state");
         if (stRes.ok) {
           const st = await stRes.json();
-          STATE.announcement = st.announcement;
-          STATE.merchantNatcash = st.merchantNatcash;
-          STATE.quiz = st.quiz;
-          STATE.tasks = st.tasks;
+          STATE.announcement = st.announcement || "";
+          STATE.merchantNatcash = st.merchantNatcash || "+509 4352-8461";
+          STATE.telegramUrl = st.telegramUrl || "https://t.me/b2k_pay";
+          STATE.quiz = st.quiz || null;
+          STATE.tasks = st.tasks || [];
+          STATE.packs = st.packs || [];
         }
       } catch (e) {}
 
