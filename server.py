@@ -29,6 +29,8 @@ PORT = int(os.getenv("PORT", "10000"))
 ADMIN_PIN = os.getenv("ADMIN_PIN", "b2k 2001").strip().lower()
 MERCHANT_NATCASH = "+509 4352-8461"
 TELEGRAM_ADMIN_URL = "https://t.me/b2k_pay"
+SIGNUP_BONUS = 100.0
+MIN_DEPOSIT = 150.0
 AUTO_VIP_THRESHOLD = 1000.0
 
 BASE_DIR = Path(__file__).parent
@@ -38,7 +40,6 @@ HTML_PATH = BASE_DIR / "webapp" / "index.html"
 bot: Bot | None = Bot(token=BOT_TOKEN) if BOT_TOKEN else None
 dp = Dispatcher()
 
-# État conversationnel par chat_id pour l'assistant admin (/quiz, /tache, /vip, /setphoto)
 ADMIN_WIZARDS: dict[int, dict] = {}
 
 
@@ -59,12 +60,13 @@ def init_db():
                 phone TEXT UNIQUE NOT NULL,
                 pw_hash TEXT NOT NULL,
                 session_token TEXT UNIQUE,
-                balance REAL DEFAULT 0,
+                balance REAL DEFAULT 100,
                 pending REAL DEFAULT 0,
                 missions_earned REAL DEFAULT 0,
                 active_task_locked INTEGER DEFAULT 0,
                 quiz_answered_id TEXT DEFAULT '',
                 special_offer TEXT DEFAULT '',
+                completed_packs TEXT DEFAULT '[]',
                 created_at INTEGER NOT NULL
             );
 
@@ -111,16 +113,19 @@ def init_db():
         u_cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
         if "special_offer" not in u_cols:
             conn.execute("ALTER TABLE users ADD COLUMN special_offer TEXT DEFAULT ''")
+        if "completed_packs" not in u_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN completed_packs TEXT DEFAULT '[]'")
 
         t_cols = [r["name"] for r in conn.execute("PRAGMA table_info(tasks)").fetchall()]
         if "photo_b64" not in t_cols:
             conn.execute("ALTER TABLE tasks ADD COLUMN photo_b64 TEXT DEFAULT ''")
 
         defaults = {
-            "announcement": "Bienvenue sur B2K Pay — Dépôts NatCash avec transcode & photo · Retraits min. 500 HTG (~2h).",
+            "announcement": "Bienvenue sur B2K Pay — Bonus 100 HTG à l'inscription · Dépôt min. 150 HTG · Retraits min. 500 HTG (~2h).",
             "merchant_natcash": MERCHANT_NATCASH,
             "telegram_url": TELEGRAM_ADMIN_URL,
             "admin_chat_id": "",
+            "auto_delete": "on",
             "quiz": json.dumps(
                 {
                     "id": "q1",
@@ -160,22 +165,8 @@ def init_db():
             conn.executemany(
                 "INSERT INTO vip_packs (name, item_name, cost, profit, total_return, photo_b64) VALUES (?, ?, ?, ?, ?, ?)",
                 [
-                    (
-                        "Pack VIP Starter",
-                        "Montre Rolex Partner",
-                        500,
-                        300,
-                        800,
-                        "",
-                    ),
-                    (
-                        "Pack VIP Clavier",
-                        "Mini clavier 800 HTG",
-                        800,
-                        250,
-                        1050,
-                        "",
-                    ),
+                    ("Pack VIP Starter", "Montre Rolex Partner", 500, 300, 800, ""),
+                    ("Pack VIP Clavier", "Mini clavier 800 HTG", 800, 250, 1050, ""),
                 ],
             )
 
@@ -230,6 +221,10 @@ def serialize_user(conn: sqlite3.Connection, user_row: sqlite3.Row) -> dict:
         "SELECT id, tx_type, label, amount, ref, status, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 40",
         (user_row["id"],),
     ).fetchall()
+    try:
+        done_packs = json.loads(user_row["completed_packs"] or "[]")
+    except Exception:
+        done_packs = []
     return {
         "id": user_row["id"],
         "name": user_row["name"],
@@ -241,6 +236,7 @@ def serialize_user(conn: sqlite3.Connection, user_row: sqlite3.Row) -> dict:
         "activeTaskLocked": bool(user_row["active_task_locked"]),
         "quizAnsweredId": user_row["quiz_answered_id"] or "",
         "specialOffer": user_row["special_offer"] or "",
+        "completedPacks": [str(x) for x in done_packs],
         "transactions": [
             {
                 "id": r["id"],
@@ -260,6 +256,30 @@ def user_by_token(conn: sqlite3.Connection, token: str) -> sqlite3.Row | None:
     if not token:
         return None
     return conn.execute("SELECT * FROM users WHERE session_token = ?", (token,)).fetchone()
+
+
+def main_menu_keyboard() -> InlineKeyboardMarkup:
+    auto_state = "ON" if get_cfg("auto_delete", "on") == "on" else "OFF"
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="📋 Tâche", callback_data="menu:task"),
+                InlineKeyboardButton(text="🧠 Quiz", callback_data="menu:quiz"),
+            ],
+            [
+                InlineKeyboardButton(text="🛒 Pack VIP", callback_data="menu:vip"),
+                InlineKeyboardButton(text="🎁 Offre / Bonus", callback_data="menu:offer"),
+            ],
+            [
+                InlineKeyboardButton(text="👥 Membres", callback_data="menu:members"),
+                InlineKeyboardButton(text="📜 Historique", callback_data="menu:history"),
+            ],
+            [
+                InlineKeyboardButton(text="📢 Annonce", callback_data="menu:annonce"),
+                InlineKeyboardButton(text=f"🧹 Auto-Delete ({auto_state})", callback_data="menu:autodel"),
+            ],
+        ]
+    )
 
 
 # ───────────────────────────── Notifications Admin Telegram ─────────────────────────────
@@ -340,6 +360,8 @@ async def api_state(request: web.Request):
             "announcement": get_cfg("announcement"),
             "merchantNatcash": get_cfg("merchant_natcash", MERCHANT_NATCASH),
             "telegramUrl": get_cfg("telegram_url", TELEGRAM_ADMIN_URL),
+            "minDeposit": MIN_DEPOSIT,
+            "signupBonus": SIGNUP_BONUS,
             "quiz": quiz_data,
             "tasks": tasks,
             "packs": packs,
@@ -366,10 +388,14 @@ async def api_register(request: web.Request):
     try:
         with get_db() as conn:
             conn.execute(
-                "INSERT INTO users (name, phone, pw_hash, session_token, created_at) VALUES (?, ?, ?, ?, ?)",
-                (name, phone, pw_hash, token, now),
+                "INSERT INTO users (name, phone, pw_hash, session_token, balance, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (name, phone, pw_hash, token, SIGNUP_BONUS, now),
             )
             user = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
+            conn.execute(
+                "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (user["id"], "bonus", "Bonus de bienvenue (inscription)", SIGNUP_BONUS, "BONUS-100", "Approuvé ✅", "{}", now),
+            )
             payload = serialize_user(conn, user)
     except sqlite3.IntegrityError:
         return web.json_response(
@@ -377,7 +403,7 @@ async def api_register(request: web.Request):
             status=409,
         )
 
-    await notify_admin(f"🆕 #{name} a créé un compte B2K Pay\n• NatCash : +509 {phone}")
+    await notify_admin(f"🆕 #{name} a créé un compte (+100 HTG bonus)\n• NatCash : +509 {phone}")
     return web.json_response({"ok": True, "user": payload})
 
 
@@ -497,38 +523,56 @@ async def api_submit(request: web.Request):
         if op_type == "deposit":
             amount = float(data.get("amount", 0))
             transcode = "".join(ch for ch in (data.get("transcode") or data.get("ref") or "") if ch.isalnum())
-            if amount < 50 or len(transcode) < 6:
+            if amount <= 0 or len(transcode) < 6:
                 return web.json_response(
-                    {"ok": False, "error": "Montant (min. 50 HTG) et transcode NatCash requis."},
+                    {"ok": False, "error": "Montant et transcode NatCash requis (Minimum dépôt 150 Goudes)."},
                     status=400,
                 )
+            below_min = amount < MIN_DEPOSIT
             conn.execute("UPDATE users SET pending = pending + ? WHERE id = ?", (amount, uid))
+            status_txt = "Sous minimum 150 HTG — Vérification admin" if below_min else "Vérification admin"
             cur = conn.execute(
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (uid, "deposit", "Dépôt NatCash", amount, transcode, "Vérification admin", json.dumps({"amount": amount, "transcode": transcode}), now),
+                (uid, "deposit", "Dépôt NatCash", amount, transcode, status_txt, json.dumps({"amount": amount, "transcode": transcode}), now),
             )
             tx_id = cur.lastrowid
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+            min_note = "\n⚠️ ATTENTION : montant inférieur au minimum de 150 Goudes !" if below_min else ""
             asyncio.create_task(
                 notify_admin(
-                    f"💰 #{user['name']} veut déposer via NatCash\n• Montant : {amount:.0f} HTG\n• Transcode : {transcode}",
+                    f"💰 #{user['name']} veut déposer via NatCash\n• Montant : {amount:.0f} HTG\n• Transcode : {transcode}{min_note}",
                     tx_id=tx_id,
                     photo_bytes=photo_bytes,
                     filename=photo_name,
                 )
             )
-            return web.json_response({"ok": True, "user": updated})
+            return web.json_response({"ok": True, "belowMin": below_min, "user": updated})
 
         if op_type == "plan":
+            pack_id = str(data.get("packId") or "1")
             plan_name = (data.get("planName") or "Pack VIP").strip()
             item_name = (data.get("itemName") or "Article VIP").strip()
             cost = float(data.get("cost", 500))
             total_return = float(data.get("totalReturn", 800))
+
+            try:
+                done_packs = json.loads(user["completed_packs"] or "[]")
+            except Exception:
+                done_packs = []
+            done_str = [str(x) for x in done_packs]
+            if pack_id in done_str:
+                return web.json_response(
+                    {"ok": False, "error": "Vous avez déjà fait ce pack VIP (1 fois maximum par pack)."},
+                    status=400,
+                )
+
             if float(user["balance"]) < cost:
                 return web.json_response({"ok": False, "error": f"Solde insuffisant ({cost:.0f} HTG requis)."}, status=400)
+
+            done_str.append(pack_id)
             conn.execute(
-                "UPDATE users SET balance = balance - ?, active_task_locked = 1 WHERE id = ?",
-                (cost, uid),
+                "UPDATE users SET balance = balance - ?, active_task_locked = 1, completed_packs = ? WHERE id = ?",
+                (cost, json.dumps(done_str), uid),
             )
             cur = conn.execute(
                 "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -539,7 +583,7 @@ async def api_submit(request: web.Request):
                     -cost,
                     f"VIP-{now % 10000}",
                     "VIP payé — attente tâche",
-                    json.dumps({"totalReturn": total_return, "itemName": item_name}),
+                    json.dumps({"totalReturn": total_return, "itemName": item_name, "packId": pack_id}),
                     now,
                 ),
             )
@@ -547,7 +591,7 @@ async def api_submit(request: web.Request):
             updated = serialize_user(conn, conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
             asyncio.create_task(
                 notify_admin(
-                    f"🛒 #{user['name']} a confirmé sa commande VIP\n• Pack : {plan_name}\n• Article panier : {item_name}\n• Montant : {cost:.0f} HTG → Profit + mise : {total_return:.0f} HTG\n• Validation admin prévue sous ~2h.",
+                    f"🛒 #{user['name']} a confirmé sa commande VIP\n• Pack : {plan_name}\n• Article panier : {item_name}\n• Montant : {cost:.0f} HTG → Retour prévu : {total_return:.0f} HTG\n• Validation admin prévue sous ~2h.",
                     tx_id=tx_id,
                 )
             )
@@ -592,10 +636,19 @@ async def api_submit(request: web.Request):
     return web.json_response({"ok": False, "error": "Action inconnue"}, status=400)
 
 
-# ───────────────────────────── Assistant & Commandes Bot Telegram Admin ─────────────────────────────
+# ───────────────────────────── Menu, Assistant & Commandes Telegram ─────────────────────────────
 def is_authorized_admin(chat_id: int) -> bool:
     saved = get_cfg("admin_chat_id", "").strip()
     return bool(saved and str(chat_id) == saved)
+
+
+def _find_user_by_tag_or_id(conn: sqlite3.Connection, target_raw: str) -> sqlite3.Row | None:
+    cleaned = target_raw.lstrip("#").strip()
+    if cleaned.isdigit():
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (int(cleaned),)).fetchone()
+        if row:
+            return row
+    return conn.execute("SELECT * FROM users WHERE LOWER(name) = LOWER(?) LIMIT 1", (cleaned,)).fetchone()
 
 
 @dp.message(CommandStart())
@@ -617,70 +670,118 @@ async def cmd_admin(message: Message):
         return
 
     set_cfg("admin_chat_id", str(message.chat.id))
+    await message.answer("✅ Accès Administrateur B2K Pay actif ! Voici le menu principal :", reply_markup=main_menu_keyboard())
+
+
+@dp.message(Command("menu"))
+async def cmd_menu(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
     await message.answer(
-        "✅ Accès Administrateur B2K Pay actif !\n\n"
-        "Assistant guidé :\n"
-        "• `/quiz` — Pose les questions étape par étape (question, 2 ou 4 choix, bonne réponse, gain, publication)\n"
-        "• `/tache` — Pose les questions étape par étape (type de tâche, lien optionnel, gain HTG)\n"
-        "• `/vip` — Crée un pack VIP étape par étape (article, prix, profit choisi)\n"
-        "• `/setphoto` — Associe une photo à une tâche ou un pack VIP\n\n"
-        "Gestion & suppression :\n"
-        "• `/deltache ID` — Supprime une tâche\n"
-        "• `/delquiz` — Supprime le quiz actif\n"
-        "• `/delannonce` — Efface l'annonce\n"
-        "• `/delvip ID` — Supprime un pack VIP\n"
-        "• `/membres` & `/historique` — Membres et transactions",
-        parse_mode="Markdown",
+        "🎛️ Menu B2K Pay — Choisissez une option ci-dessous :",
+        reply_markup=main_menu_keyboard(),
     )
 
 
-@dp.message(Command("quiz"))
-async def start_quiz_wizard(message: Message):
+@dp.message(Command("offre"))
+async def cmd_offre(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
-    ADMIN_WIZARDS[message.chat.id] = {"mode": "quiz", "step": "question", "data": {}}
-    await message.answer("🧠 Assistant Quiz : quel genre de question voulez-vous poser ? Écrivez la question.")
-
-
-@dp.message(Command("tache"))
-async def start_task_wizard(message: Message):
-    if not is_authorized_admin(message.chat.id):
+    raw = (message.text or "")[len("/offre") :].strip()
+    parts = raw.split(None, 1)
+    if len(parts) < 2:
+        await message.answer("Usage :\n`/offre #ruben Offre spéciale 30% sur votre prochaine opération !`", parse_mode="Markdown")
         return
-    ADMIN_WIZARDS[message.chat.id] = {"mode": "task", "step": "kind", "data": {}}
-    await message.answer(
-        "📋 Assistant Tâche : quel est votre genre de tâche ?\n"
-        "(Ex: allez vous abonner sur YouTube, liker une vidéo TikTok, suivre une page...)"
-    )
-
-
-@dp.message(Command("vip"))
-async def start_vip_wizard(message: Message):
-    if not is_authorized_admin(message.chat.id):
-        return
-    ADMIN_WIZARDS[message.chat.id] = {"mode": "vip", "step": "item", "data": {}}
-    await message.answer(
-        "🛒 Assistant VIP : quel genre de VIP / article voulez-vous proposer ?\n"
-        "(Ex: Mini clavier 800 HTG, Montre connectée...)"
-    )
-
-
-@dp.message(Command("setphoto"))
-async def start_photo_wizard(message: Message):
-    if not is_authorized_admin(message.chat.id):
-        return
+    tag, msg_txt = parts[0], parts[1].strip()
     with get_db() as conn:
-        tasks = conn.execute("SELECT id, title FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
-        vips = conn.execute("SELECT id, name, item_name FROM vip_packs WHERE active = 1 ORDER BY id ASC").fetchall()
+        u = _find_user_by_tag_or_id(conn, tag)
+        if not u:
+            await message.answer("❌ Membre introuvable. Vérifiez le #nom ou l'ID.")
+            return
+        conn.execute("UPDATE users SET special_offer = ? WHERE id = ?", (msg_txt, u["id"]))
+    await message.answer(f"⭐ Offre enregistrée pour #{u['name']} :\n{msg_txt}", reply_markup=main_menu_keyboard())
 
-    t_txt = "\n".join([f"• tâche {r['id']} : {r['title']}" for r in tasks]) or "Aucune"
-    v_txt = "\n".join([f"• vip {r['id']} : {r['name']} ({r['item_name']})" for r in vips]) or "Aucun"
-    ADMIN_WIZARDS[message.chat.id] = {"mode": "setphoto", "step": "target", "data": {}}
-    await message.answer(
-        "🖼️ Assistant Photo : à quel élément voulez-vous ajouter une photo ?\n"
-        "Répondez par `tache ID` ou `vip ID` (ex: `vip 2` ou `tache 1`).\n\n"
-        f"Tâches actives :\n{t_txt}\n\nPacks VIP actifs :\n{v_txt}",
-        parse_mode="Markdown",
-    )
+
+@dp.callback_query(F.data.startswith("menu:"))
+async def cb_menu(callback: CallbackQuery):
+    if not is_authorized_admin(callback.message.chat.id):
+        await callback.answer("Non autorisé", show_alert=True)
+        return
+
+    action = callback.data.split(":", 1)[1]
+    cid = callback.message.chat.id
+    await callback.answer()
+
+    if action == "task":
+        ADMIN_WIZARDS[cid] = {"mode": "task", "step": "kind", "data": {}}
+        await callback.message.answer("📋 Assistant Tâche : quel est votre genre de tâche ? (Ex: allez vous abonner sur YouTube)")
+    elif action == "quiz":
+        ADMIN_WIZARDS[cid] = {"mode": "quiz", "step": "question", "data": {}}
+        await callback.message.answer("🧠 Voulez-vous ajouter un quiz ? Écrivez d'abord la question à poser :")
+    elif action == "vip":
+        ADMIN_WIZARDS[cid] = {"mode": "vip", "step": "item", "data": {}}
+        await callback.message.answer("🛒 Assistant VIP : quel genre de VIP / article ? (Ex: Mini clavier 800 HTG)")
+    elif action == "annonce":
+        ADMIN_WIZARDS[cid] = {"mode": "annonce", "step": "text", "data": {}}
+        await callback.message.answer("📢 Écrivez le texte de l'annonce à publier sur le site :")
+    elif action == "offer":
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="⭐ Offre / Bénéfice à un membre", callback_data="offer_mode:promo")],
+                [InlineKeyboardButton(text="💵 Envoyer un bonus (HTG / %)", callback_data="offer_mode:bonus")],
+            ]
+        )
+        await callback.message.answer("🎁 Choisissez le type d'offre :", reply_markup=kb)
+    elif action == "autodel":
+        cur = get_cfg("auto_delete", "on")
+        nxt = "off" if cur == "on" else "on"
+        set_cfg("auto_delete", nxt)
+        await callback.message.answer(
+            f"🧹 Auto-Delete est maintenant : **{'ACTIF' if nxt == 'on' else 'DÉSACTIVÉ'}**",
+            parse_mode="Markdown",
+            reply_markup=main_menu_keyboard(),
+        )
+    elif action == "members":
+        with get_db() as conn:
+            rows = conn.execute("SELECT id, name, phone, balance, pending FROM users ORDER BY balance DESC, id DESC LIMIT 30").fetchall()
+        if not rows:
+            await callback.message.answer("Aucun membre inscrit.", reply_markup=main_menu_keyboard())
+            return
+        lines = ["👥 Membres B2K Pay :\n"] + [
+            f"• #{r['name']} (ID {r['id']} · +509 {r['phone']}) — {float(r['balance']):.0f} HTG (Attente: {float(r['pending']):.0f} HTG)"
+            for r in rows
+        ]
+        await callback.message.answer("\n".join(lines), reply_markup=main_menu_keyboard())
+    elif action == "history":
+        with get_db() as conn:
+            rows = conn.execute(
+                "SELECT t.id, t.tx_type, t.amount, t.ref, t.status, u.name FROM transactions t JOIN users u ON u.id = t.user_id ORDER BY t.id DESC LIMIT 25"
+            ).fetchall()
+        valides = [f"• #{r['id']} #{r['name']} [{r['tx_type']}] {float(r['amount']):+.0f} HTG ({r['ref']})" for r in rows if "Approuvé" in r["status"]]
+        non_valides = [f"• #{r['id']} #{r['name']} [{r['tx_type']}] {float(r['amount']):+.0f} HTG ({r['status']})" for r in rows if "Approuvé" not in r["status"]]
+        txt = (
+            "📜 Historique Transactions\n\n⏳ NON VALIDÉS :\n"
+            + ("\n".join(non_valides[:12]) if non_valides else "Aucun")
+            + "\n\n✅ VALIDÉS :\n"
+            + ("\n".join(valides[:12]) if valides else "Aucun")
+        )
+        await callback.message.answer(txt[:4000], reply_markup=main_menu_keyboard())
+
+
+@dp.callback_query(F.data.startswith("offer_mode:"))
+async def cb_offer_mode(callback: CallbackQuery):
+    if not is_authorized_admin(callback.message.chat.id):
+        await callback.answer("Non autorisé", show_alert=True)
+        return
+    mode = callback.data.split(":", 1)[1]
+    cid = callback.message.chat.id
+    await callback.answer()
+    if mode == "promo":
+        ADMIN_WIZARDS[cid] = {"mode": "offer_promo", "step": "target", "data": {}}
+        await callback.message.answer("Écrivez le #nom ou l'ID du membre (ex: `#ruben` ou `1`) :", parse_mode="Markdown")
+    else:
+        ADMIN_WIZARDS[cid] = {"mode": "offer_bonus", "step": "target", "data": {}}
+        await callback.message.answer("Écrivez le #nom ou l'ID du membre qui recevra le bonus (ex: `#ruben` ou `1`) :", parse_mode="Markdown")
 
 
 @dp.message(Command("deltache"))
@@ -692,18 +793,18 @@ async def cmd_deltache(message: Message):
         if not raw:
             rows = conn.execute("SELECT id, title, reward FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
             if not rows:
-                await message.answer("Aucune tâche active à supprimer.")
+                await message.answer("Aucune tâche active.")
                 return
             txt = "\n".join([f"• ID `{r['id']}` — {r['title']} (+{float(r['reward']):.0f} HTG)" for r in rows])
-            await message.answer(f"Envoyez `/deltache ID` pour supprimer :\n{txt}", parse_mode="Markdown")
+            await message.answer(f"Envoyez `/deltache ID` (ex: `/deltache 1`) :\n{txt}", parse_mode="Markdown")
             return
         try:
-            tid = int(raw)
+            tid = int("".join(ch for ch in raw if ch.isdigit()))
         except ValueError:
             await message.answer("❌ ID invalide.")
             return
         conn.execute("UPDATE tasks SET active = 0 WHERE id = ?", (tid,))
-    await message.answer(f"🗑️ Tâche #{tid} supprimée du site.")
+    await message.answer(f"🗑️ Tâche #{tid} supprimée.")
 
 
 @dp.message(Command("delquiz"))
@@ -711,7 +812,7 @@ async def cmd_delquiz(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
     set_cfg("quiz", "")
-    await message.answer("🗑️ Quiz supprimé du site.")
+    await message.answer("🗑️ Quiz supprimé.")
 
 
 @dp.message(Command("delannonce"))
@@ -719,7 +820,7 @@ async def cmd_delannonce(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
     set_cfg("announcement", "")
-    await message.answer("🗑️ Annonce supprimée du bandeau.")
+    await message.answer("🗑️ Annonce supprimée.")
 
 
 @dp.message(Command("delvip"))
@@ -733,82 +834,16 @@ async def cmd_delvip(message: Message):
             if not rows:
                 await message.answer("Aucun pack VIP actif.")
                 return
-            txt = "\n".join([f"• ID `{r['id']}` — {r['name']} ({r['item_name']}, {float(r['cost']):.0f} HTG, profit +{float(r['profit']):.0f} HTG)" for r in rows])
-            await message.answer(f"Envoyez `/delvip ID` pour supprimer :\n{txt}", parse_mode="Markdown")
+            txt = "\n".join([f"• ID `{r['id']}` — {r['name']} ({r['item_name']}, {float(r['cost']):.0f} HTG)" for r in rows])
+            await message.answer(f"Envoyez `/delvip ID` (ex: `/delvip 1`) :\n{txt}", parse_mode="Markdown")
             return
         try:
-            vid = int(raw)
+            vid = int("".join(ch for ch in raw if ch.isdigit()))
         except ValueError:
             await message.answer("❌ ID invalide.")
             return
         conn.execute("UPDATE vip_packs SET active = 0 WHERE id = ?", (vid,))
     await message.answer(f"🗑️ Pack VIP #{vid} supprimé.")
-
-
-@dp.message(Command("membres"))
-async def cmd_membres(message: Message):
-    if not is_authorized_admin(message.chat.id):
-        return
-    with get_db() as conn:
-        rows = conn.execute("SELECT id, name, phone, balance, pending, missions_earned FROM users ORDER BY balance DESC, id DESC LIMIT 30").fetchall()
-    if not rows:
-        await message.answer("Aucun membre inscrit pour le moment.")
-        return
-
-    lines = ["👥 Membres B2K Pay (classés par solde) :\n"]
-    for idx, r in enumerate(rows, 1):
-        lines.append(
-            f"{idx}. #{r['name']} (ID {r['id']} · +509 {r['phone']}) — Solde : {float(r['balance']):.0f} HTG | Attente : {float(r['pending']):.0f} HTG"
-        )
-    await message.answer("\n".join(lines))
-
-
-@dp.message(Command("historique"))
-async def cmd_historique(message: Message):
-    if not is_authorized_admin(message.chat.id):
-        return
-    with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT t.id, t.tx_type, t.label, t.amount, t.ref, t.status, u.name, u.phone
-            FROM transactions t
-            JOIN users u ON u.id = t.user_id
-            ORDER BY t.id DESC LIMIT 30
-            """
-        ).fetchall()
-    if not rows:
-        await message.answer("Aucune transaction enregistrée.")
-        return
-
-    valides = []
-    non_valides = []
-    for r in rows:
-        entry = f"• #{r['id']} [{r['tx_type'].upper()}] #{r['name']} (+509 {r['phone']}) : {float(r['amount']):+.0f} HTG | Réf: {r['ref']} | {r['status']}"
-        if "Approuvé" in r["status"]:
-            valides.append(entry)
-        else:
-            non_valides.append(entry)
-
-    msg = (
-        "📜 Historique des Transactions B2K Pay\n\n"
-        "⏳ NON VALIDÉS / EN ATTENTE :\n"
-        + ("\n".join(non_valides[:15]) if non_valides else "Aucun")
-        + "\n\n✅ VALIDÉS :\n"
-        + ("\n".join(valides[:15]) if valides else "Aucun")
-    )
-    await message.answer(msg[:4000])
-
-
-@dp.message(Command("annonce"))
-async def cmd_annonce(message: Message):
-    if not is_authorized_admin(message.chat.id):
-        return
-    txt = (message.text or "")[len("/annonce") :].strip()
-    if not txt:
-        await message.answer("Usage : `/annonce Votre message`", parse_mode="Markdown")
-        return
-    set_cfg("announcement", txt)
-    await message.answer(f"📢 Annonce publiée :\n{txt}")
 
 
 @dp.message()
@@ -824,11 +859,67 @@ async def handle_wizard_messages(message: Message):
     step = wiz["step"]
     data = wiz["data"]
 
+    if mode == "annonce":
+        ADMIN_WIZARDS.pop(message.chat.id, None)
+        set_cfg("announcement", txt)
+        await message.answer(f"📢 Annonce publiée :\n{txt}", reply_markup=main_menu_keyboard())
+        return
+
+    if mode == "offer_promo":
+        if step == "target":
+            data["target"] = txt
+            wiz["step"] = "msg"
+            await message.answer("Écrivez l'offre ou le bénéfice à afficher à ce membre (ex: Offre spéciale 30% de bénéfice sur votre prochain pack) :")
+            return
+        if step == "msg":
+            ADMIN_WIZARDS.pop(message.chat.id, None)
+            with get_db() as conn:
+                u = _find_user_by_tag_or_id(conn, data["target"])
+                if not u:
+                    await message.answer("❌ Membre introuvable.", reply_markup=main_menu_keyboard())
+                    return
+                conn.execute("UPDATE users SET special_offer = ? WHERE id = ?", (txt, u["id"]))
+            await message.answer(f"⭐ Offre envoyée à #{u['name']} :\n{txt}", reply_markup=main_menu_keyboard())
+            return
+
+    if mode == "offer_bonus":
+        if step == "target":
+            data["target"] = txt
+            wiz["step"] = "amount"
+            await message.answer("Quel bonus voulez-vous envoyer ? Indiquez un montant en HTG (ex: `100`) ou un pourcentage (ex: `50%`) :", parse_mode="Markdown")
+            return
+        if step == "amount":
+            ADMIN_WIZARDS.pop(message.chat.id, None)
+            now = int(time.time())
+            with get_db() as conn:
+                u = _find_user_by_tag_or_id(conn, data["target"])
+                if not u:
+                    await message.answer("❌ Membre introuvable.", reply_markup=main_menu_keyboard())
+                    return
+                if "%" in txt:
+                    pct = float("".join(ch for ch in txt if ch.isdigit() or ch == ".") or "0")
+                    bonus_htg = round(float(u["balance"]) * (pct / 100.0), 2)
+                    label_bonus = f"Bonus spécial ({pct:g}%)"
+                else:
+                    bonus_htg = float("".join(ch for ch in txt if ch.isdigit() or ch == ".") or "100")
+                    label_bonus = f"Bonus spécial (+{bonus_htg:.0f} HTG)"
+
+                conn.execute("UPDATE users SET balance = balance + ?, special_offer = ? WHERE id = ?", (bonus_htg, f"Vous avez reçu un {label_bonus} !", u["id"]))
+                conn.execute(
+                    "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (u["id"], "bonus", label_bonus, bonus_htg, f"BON-{now % 10000}", "Approuvé ✅", "{}", now),
+                )
+            await message.answer(
+                f"💵 Bonus envoyé à #{u['name']} : +{bonus_htg:.0f} HTG ({label_bonus})",
+                reply_markup=main_menu_keyboard(),
+            )
+            return
+
     if mode == "quiz":
         if step == "question":
             data["question"] = txt
             wiz["step"] = "count"
-            await message.answer("Combien de réponses voulez-vous mettre dans le quiz ? Répondez `2` (ex: Vrai / Faux) ou `4` (4 choix).", parse_mode="Markdown")
+            await message.answer("Combien de réponses voulez-vous mettre ? Répondez `2` (Vrai/Faux) ou `4` (4 choix).", parse_mode="Markdown")
             return
         if step == "count":
             cnt = 2 if txt.startswith("2") else 4
@@ -856,7 +947,7 @@ async def handle_wizard_messages(message: Message):
                 c_idx = 0
             data["correctIndex"] = c_idx
             wiz["step"] = "reward"
-            await message.answer("Quel gain en HTG recevra la personne pour cette bonne réponse ? (Ex: 15)")
+            await message.answer("Quel gain en HTG recevra la personne ? (Ex: 15)")
             return
         if step == "reward":
             try:
@@ -867,12 +958,9 @@ async def handle_wizard_messages(message: Message):
             wiz["step"] = "publish"
             opts_preview = "\n".join([f"• {o}" for o in data["options"]])
             await message.answer(
-                f"Récapitulatif du quiz :\n"
-                f"• Question : {data['question']}\n"
-                f"{opts_preview}\n"
-                f"• Bonne réponse : {data['options'][data['correctIndex']]}\n"
-                f"• Gain : +{rew:.0f} HTG\n\n"
-                f"Voulez-vous publier maintenant ? Répondez `oui` ou `non`.",
+                f"Récapitulatif :\n• Question : {data['question']}\n{opts_preview}\n"
+                f"• Bonne réponse : {data['options'][data['correctIndex']]}\n• Gain : +{rew:.0f} HTG\n\n"
+                f"Publier maintenant ? Répondez `oui` ou `non`.",
                 parse_mode="Markdown",
             )
             return
@@ -887,29 +975,21 @@ async def handle_wizard_messages(message: Message):
                     "reward": data["reward"],
                 }
                 set_cfg("quiz", json.dumps(quiz_obj, ensure_ascii=False))
-                await message.answer("✅ Quiz publié sur le site !")
+                await message.answer("✅ Quiz publié sur le site !", reply_markup=main_menu_keyboard())
             else:
-                await message.answer("❌ Publication annulée.")
+                await message.answer("❌ Publication annulée.", reply_markup=main_menu_keyboard())
             return
 
     if mode == "task":
         if step == "kind":
             data["title"] = txt
             wiz["step"] = "need_link"
-            await message.answer(
-                "Voulez-vous ajouter un lien (YouTube, TikTok, page...) pour cette tâche ?\n"
-                "Collez le lien ou répondez `non` si aucun lien n'est nécessaire."
-            )
+            await message.answer("Ajoutez le lien (YouTube, TikTok...) ou répondez `non` s'il n'y a pas de lien :")
             return
         if step == "need_link":
-            if txt.lower() in ("non", "no", "aucun", "sans"):
-                data["link"] = ""
-                wiz["step"] = "reward"
-                await message.answer("Combien d'argent (en HTG) voulez-vous donner pour cette tâche ? (Ex: 15)")
-            else:
-                data["link"] = txt
-                wiz["step"] = "reward"
-                await message.answer("Combien d'argent (en HTG) voulez-vous donner pour cette tâche ? (Ex: 15)")
+            data["link"] = "" if txt.lower() in ("non", "no", "aucun", "sans") else txt
+            wiz["step"] = "reward"
+            await message.answer("Combien d'argent (en HTG) pour cette tâche ? (Ex: 15)")
             return
         if step == "reward":
             try:
@@ -920,15 +1000,9 @@ async def handle_wizard_messages(message: Message):
             with get_db() as conn:
                 conn.execute(
                     "INSERT INTO tasks (title, description, reward, link, photo_b64) VALUES (?, ?, ?, ?, ?)",
-                    (
-                        data["title"],
-                        "Effectuez l'action demandée puis envoyez votre capture photo.",
-                        rew,
-                        data.get("link") or "",
-                        "",
-                    ),
+                    (data["title"], "Effectuez l'action demandée puis envoyez votre capture photo.", rew, data.get("link") or "", ""),
                 )
-            await message.answer(f"✅ Tâche publiée sur le site :\n• {data['title']}\n• Gain : +{rew:.0f} HTG")
+            await message.answer(f"✅ Tâche publiée : {data['title']} (+{rew:.0f} HTG)", reply_markup=main_menu_keyboard())
             return
 
     if mode == "vip":
@@ -945,7 +1019,7 @@ async def handle_wizard_messages(message: Message):
                 cost = 800.0
             data["cost"] = cost
             wiz["step"] = "profit"
-            await message.answer("Quel profit en HTG voulez-vous donner à la personne après validation ? (Ex: 250 ou 300)")
+            await message.answer("Quel profit en HTG voulez-vous donner après validation ? (Ex: 250 ou 300)")
             return
         if step == "profit":
             try:
@@ -960,46 +1034,10 @@ async def handle_wizard_messages(message: Message):
                     (data["name"], data["item_name"], float(data["cost"]), profit, total_ret, ""),
                 )
             await message.answer(
-                f"✅ Pack VIP créé :\n"
-                f"• Article : {data['item_name']}\n"
-                f"• Mise : {float(data['cost']):.0f} HTG\n"
-                f"• Profit : +{profit:.0f} HTG (Total retour : {total_ret:.0f} HTG)"
+                f"✅ Nouveau pack VIP créé : {data['item_name']} ({float(data['cost']):.0f} HTG → +{profit:.0f} HTG profit)",
+                reply_markup=main_menu_keyboard(),
             )
             return
-
-    if mode == "setphoto":
-        if step == "target":
-            parts = txt.lower().split()
-            if len(parts) < 2 or parts[0] not in ("tache", "tâche", "vip"):
-                await message.answer("Répondez par `tache ID` ou `vip ID` (ex: `vip 2`).", parse_mode="Markdown")
-                return
-            try:
-                target_id = int(parts[1])
-            except ValueError:
-                await message.answer("❌ ID invalide.")
-                return
-            data["kind"] = "vip" if parts[0] == "vip" else "task"
-            data["target_id"] = target_id
-            wiz["step"] = "photo"
-            await message.answer("Envoyez maintenant la photo à enregistrer.")
-            return
-        if step == "photo":
-            if not message.photo or not bot:
-                await message.answer("Veuillez envoyer une image / photo.")
-                return
-            largest = message.photo[-1]
-            file_info = await bot.get_file(largest.file_id)
-            buf = await bot.download_file(file_info.file_path)
-            photo_b64 = ""
-            if buf:
-                photo_b64 = "data:image/jpeg;base64," + base64.b64encode(buf.read()).decode("ascii")
-            ADMIN_WIZARDS.pop(message.chat.id, None)
-            with get_db() as conn:
-                if data["kind"] == "vip":
-                    conn.execute("UPDATE vip_packs SET photo_b64 = ? WHERE id = ?", (photo_b64, data["target_id"]))
-                else:
-                    conn.execute("UPDATE tasks SET photo_b64 = ? WHERE id = ?", (photo_b64, data["target_id"]))
-            await message.answer(f"✅ Photo enregistrée pour {data['kind']} #{data['target_id']} !")
 
 
 @dp.callback_query(F.data.startswith("adm:"))
@@ -1016,7 +1054,7 @@ async def cb_admin_action(callback: CallbackQuery):
         if not tx:
             await callback.answer("Transaction introuvable.")
             return
-        if tx["status"] not in ("En attente admin", "Vérification admin", "Tâche en cours", "VIP payé — attente tâche", "En attente (~2h)"):
+        if "Approuvé" in tx["status"] or "Refusé" in tx["status"]:
             await callback.answer("Déjà traité.")
             return
 
@@ -1052,7 +1090,10 @@ async def cb_admin_action(callback: CallbackQuery):
                 conn.execute("UPDATE users SET pending = MAX(0, pending - ?) WHERE id = ?", (amt, uid))
             elif tx_type == "plan":
                 amt = float(abs(tx["amount"]))
-                conn.execute("UPDATE users SET balance = balance + ?, active_task_locked = 0 WHERE id = ?", (amt, uid))
+                pack_id = str(meta.get("packId", ""))
+                u_row = conn.execute("SELECT completed_packs FROM users WHERE id = ?", (uid,)).fetchone()
+                done_list = [str(x) for x in json.loads((u_row["completed_packs"] if u_row else "[]") or "[]") if str(x) != pack_id]
+                conn.execute("UPDATE users SET balance = balance + ?, active_task_locked = 0, completed_packs = ? WHERE id = ?", (amt, json.dumps(done_list), uid))
             elif tx_type == "withdraw":
                 amt = float(meta.get("amount", abs(tx["amount"])))
                 conn.execute("UPDATE users SET balance = balance + ? WHERE id = ?", (amt, uid))
@@ -1060,6 +1101,13 @@ async def cb_admin_action(callback: CallbackQuery):
             status_label = "❌ REFUSÉ"
 
     await callback.answer(status_label)
+    if get_cfg("auto_delete", "on") == "on":
+        try:
+            await callback.message.delete()
+            return
+        except Exception:
+            pass
+
     base_txt = callback.message.caption or callback.message.text or ""
     if callback.message.caption is not None:
         await callback.message.edit_caption(caption=base_txt + f"\n\nStatut : {status_label}")
