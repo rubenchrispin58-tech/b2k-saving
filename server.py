@@ -27,6 +27,13 @@ log = logging.getLogger("b2k_pay_server")
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 PORT = int(os.getenv("PORT", "10000"))
 ADMIN_PIN = os.getenv("ADMIN_PIN", "b2k 2001").strip().lower()
+MAX_ADMINS = 2
+
+# Optionnel : tu peux renseigner jusqu'à 2 IDs séparés par une virgule dans l'environnement (ex: "123456789,987654321")
+ENV_ALLOWED_ADMINS = [
+    x.strip() for x in os.getenv("ALLOWED_ADMIN_IDS", "").split(",") if x.strip().isdigit()
+][:MAX_ADMINS]
+
 MERCHANT_NATCASH = "+509 4352-8461"
 TELEGRAM_ADMIN_URL = "https://t.me/b2k_pay"
 SIGNUP_BONUS = 100.0
@@ -120,11 +127,16 @@ def init_db():
         if "photo_b64" not in t_cols:
             conn.execute("ALTER TABLE tasks ADD COLUMN photo_b64 TEXT DEFAULT ''")
 
+        v_cols = [r["name"] for r in conn.execute("PRAGMA table_info(vip_packs)").fetchall()]
+        if "photo_b64" not in v_cols:
+            conn.execute("ALTER TABLE vip_packs ADD COLUMN photo_b64 TEXT DEFAULT ''")
+
         defaults = {
             "announcement": "Bienvenue sur B2K Pay — Bonus 100 HTG à l'inscription · Dépôt min. 150 HTG · Retraits min. 500 HTG (~2h).",
             "merchant_natcash": MERCHANT_NATCASH,
             "telegram_url": TELEGRAM_ADMIN_URL,
-            "admin_chat_id": "",
+            "authorized_admins": json.dumps(ENV_ALLOWED_ADMINS),
+            "bot_msg_history": "[]",
             "auto_delete": "on",
             "quiz": json.dumps(
                 {
@@ -133,6 +145,7 @@ def init_db():
                     "options": ["100 HTG", "250 HTG", "500 HTG", "1 000 HTG"],
                     "correctIndex": 2,
                     "reward": 15,
+                    "photo": "",
                 },
                 ensure_ascii=False,
             ),
@@ -183,6 +196,67 @@ def set_cfg(key: str, value: str):
             "INSERT INTO site_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             (key, value),
         )
+
+
+def get_authorized_admins() -> list[str]:
+    try:
+        raw = json.loads(get_cfg("authorized_admins", "[]") or "[]")
+        ids = [str(x).strip() for x in raw if str(x).strip().isdigit()]
+        if ENV_ALLOWED_ADMINS:
+            for eid in ENV_ALLOWED_ADMINS:
+                if eid not in ids and len(ids) < MAX_ADMINS:
+                    ids.append(eid)
+        return ids[:MAX_ADMINS]
+    except Exception:
+        return ENV_ALLOWED_ADMINS[:MAX_ADMINS]
+
+
+def is_authorized_admin(chat_id: int) -> bool:
+    return str(chat_id) in get_authorized_admins()
+
+
+def add_authorized_admin(chat_id_str: str) -> tuple[bool, str]:
+    clean_id = "".join(ch for ch in chat_id_str if ch.isdigit())
+    if not clean_id:
+        return False, "ID Telegram invalide."
+    admins = get_authorized_admins()
+    if clean_id in admins:
+        return True, f"Le compte `{clean_id}` est déjà autorisé ({len(admins)}/{MAX_ADMINS})."
+    if len(admins) >= MAX_ADMINS:
+        return False, f"Limite atteinte : maximum {MAX_ADMINS} comptes Telegram autorisés."
+    admins.append(clean_id)
+    set_cfg("authorized_admins", json.dumps(admins))
+    return True, f"Compte Telegram `{clean_id}` autorisé ({len(admins)}/{MAX_ADMINS})."
+
+
+async def track_and_purge_bot_messages(chat_id: int, new_msg_id: int | None = None, keep_latest: int = 2):
+    """Enregistre les messages envoyés par le bot et supprime les plus anciens quand Auto-Delete est actif."""
+    try:
+        hist = json.loads(get_cfg("bot_msg_history", "[]") or "[]")
+    except Exception:
+        hist = []
+
+    if new_msg_id is not None:
+        hist.append({"c": int(chat_id), "m": int(new_msg_id)})
+
+    if get_cfg("auto_delete", "on") != "on":
+        set_cfg("bot_msg_history", json.dumps(hist[-60:]))
+        return
+
+    same_chat = [item for item in hist if str(item.get("c")) == str(chat_id)]
+    other_chat = [item for item in hist if str(item.get("c")) != str(chat_id)]
+
+    if bot and len(same_chat) > keep_latest:
+        to_delete = same_chat[:-keep_latest]
+        for item in to_delete:
+            try:
+                await bot.delete_message(chat_id=int(item["c"]), message_id=int(item["m"]))
+            except Exception:
+                pass
+        same_chat = same_chat[-keep_latest:]
+
+    merged = (other_chat + same_chat)[-60:]
+    set_cfg("bot_msg_history", json.dumps(merged))
 
 
 def sync_auto_vip_offer(conn: sqlite3.Connection, uid: int):
@@ -286,9 +360,9 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
 async def notify_admin(text: str, tx_id: int | None = None, photo_bytes: bytes | None = None, filename: str = "preuve.jpg"):
     if not bot:
         return
-    admin_chat = get_cfg("admin_chat_id", "").strip()
-    if not admin_chat:
-        log.warning("Aucun admin connecté. Envoie '/admin b2k 2001' sur Telegram.")
+    admins = get_authorized_admins()
+    if not admins:
+        log.warning("Aucun admin autorisé. Envoyez '/admin <PIN>' depuis le compte autorisé.")
         return
 
     kb = None
@@ -301,15 +375,18 @@ async def notify_admin(text: str, tx_id: int | None = None, photo_bytes: bytes |
                 ]
             ]
         )
-    try:
-        chat_id = int(admin_chat)
-        if photo_bytes:
-            file_obj = BufferedInputFile(photo_bytes, filename=filename)
-            await bot.send_photo(chat_id=chat_id, photo=file_obj, caption=text[:1020], reply_markup=kb)
-        else:
-            await bot.send_message(chat_id=chat_id, text=text, reply_markup=kb)
-    except Exception as exc:
-        log.warning("Erreur envoi notification admin : %s", exc)
+
+    for adm_str in admins:
+        try:
+            chat_id = int(adm_str)
+            if photo_bytes:
+                file_obj = BufferedInputFile(photo_bytes, filename=filename)
+                sent = await bot.send_photo(chat_id=chat_id, photo=file_obj, caption=text[:1020], reply_markup=kb)
+            else:
+                sent = await bot.send_message(chat_id=chat_id, text=text, reply_markup=kb)
+            await track_and_purge_bot_messages(chat_id, sent.message_id, keep_latest=3)
+        except Exception as exc:
+            log.warning("Erreur envoi notification admin %s : %s", adm_str, exc)
 
 
 # ───────────────────────────── Routes API & Web ─────────────────────────────
@@ -636,10 +713,19 @@ async def api_submit(request: web.Request):
     return web.json_response({"ok": False, "error": "Action inconnue"}, status=400)
 
 
-# ───────────────────────────── Menu, Assistant & Commandes Telegram ─────────────────────────────
-def is_authorized_admin(chat_id: int) -> bool:
-    saved = get_cfg("admin_chat_id", "").strip()
-    return bool(saved and str(chat_id) == saved)
+# ───────────────────────────── Helpers Photo & Telegram ─────────────────────────────
+async def _extract_photo_data_url(message: Message) -> str | None:
+    if not bot:
+        return None
+    target_msg = message.reply_to_message if (not message.photo and message.reply_to_message and message.reply_to_message.photo) else message
+    if not target_msg.photo:
+        return None
+    largest = target_msg.photo[-1]
+    file_info = await bot.get_file(largest.file_id)
+    buf = await bot.download_file(file_info.file_path)
+    raw = buf.read()
+    b64 = base64.b64encode(raw).decode("ascii")
+    return f"data:image/jpeg;base64,{b64}"
 
 
 def _find_user_by_tag_or_id(conn: sqlite3.Connection, target_raw: str) -> sqlite3.Row | None:
@@ -651,14 +737,18 @@ def _find_user_by_tag_or_id(conn: sqlite3.Connection, target_raw: str) -> sqlite
     return conn.execute("SELECT * FROM users WHERE LOWER(name) = LOWER(?) LIMIT 1", (cleaned,)).fetchone()
 
 
+async def send_admin_reply(message: Message, text: str, reply_markup: InlineKeyboardMarkup | None = None, keep_latest: int = 2):
+    sent = await message.answer(text, reply_markup=reply_markup)
+    await track_and_purge_bot_messages(message.chat.id, sent.message_id, keep_latest=keep_latest)
+    return sent
+
+
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
-    await message.answer(
-        "🔐 Espace Administration B2K Pay\n\n"
-        "Connectez-vous avec votre code PIN administrateur :\n"
-        "`/admin b2k 2001`",
-        parse_mode="Markdown",
-    )
+    if not is_authorized_admin(message.chat.id):
+        await message.answer("🔒 Bot privé B2K Pay — accès réservé.")
+        return
+    await send_admin_reply(message, "🎛️ Espace Administrateur B2K Pay :", reply_markup=main_menu_keyboard())
 
 
 @dp.message(Command("admin"))
@@ -666,21 +756,74 @@ async def cmd_admin(message: Message):
     raw = (message.text or "").strip()
     code = raw[len("/admin") :].strip().lower()
     if code != ADMIN_PIN:
-        await message.answer("❌ Code PIN incorrect.")
+        await message.answer("🔒 Accès refusé.")
         return
 
-    set_cfg("admin_chat_id", str(message.chat.id))
-    await message.answer("✅ Accès Administrateur B2K Pay actif ! Voici le menu principal :", reply_markup=main_menu_keyboard())
+    ok, msg = add_authorized_admin(str(message.chat.id))
+    if not ok:
+        await message.answer(f"🔒 {msg}")
+        return
+
+    await send_admin_reply(message, f"✅ {msg}\nMenu principal :", reply_markup=main_menu_keyboard())
+
+
+@dp.message(Command("autoriser"))
+async def cmd_autoriser(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    target_id = (message.text or "")[len("/autoriser") :].strip()
+    ok, msg = add_authorized_admin(target_id)
+    await send_admin_reply(message, ("✅ " if ok else "❌ ") + msg, reply_markup=main_menu_keyboard())
 
 
 @dp.message(Command("menu"))
 async def cmd_menu(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
-    await message.answer(
-        "🎛️ Menu B2K Pay — Choisissez une option ci-dessous :",
-        reply_markup=main_menu_keyboard(),
-    )
+    await send_admin_reply(message, "🎛️ Menu B2K Pay :", reply_markup=main_menu_keyboard())
+
+
+@dp.message(Command("setphoto"))
+async def cmd_setphoto(message: Message):
+    if not is_authorized_admin(message.chat.id):
+        return
+    data_url = await _extract_photo_data_url(message)
+    if not data_url:
+        await send_admin_reply(
+            message,
+            "Envoyez une photo avec la légende `/setphoto tache 1`, `/setphoto vip 1` ou `/setphoto quiz` (ou répondez `/setphoto ...` à une photo).",
+            reply_markup=main_menu_keyboard(),
+        )
+        return
+
+    caption = (message.caption or message.text or "")
+    parts = caption.replace("/setphoto", "", 1).strip().split()
+    if not parts:
+        await send_admin_reply(message, "Précisez : `tache <ID>`, `vip <ID>` ou `quiz`.", reply_markup=main_menu_keyboard())
+        return
+
+    kind = parts[0].lower()
+    if kind in ("tache", "task") and len(parts) >= 2 and parts[1].isdigit():
+        tid = int(parts[1])
+        with get_db() as conn:
+            conn.execute("UPDATE tasks SET photo_b64 = ? WHERE id = ?", (data_url, tid))
+        await send_admin_reply(message, f"🖼️ Photo ajoutée à la tâche #{tid}.", reply_markup=main_menu_keyboard())
+    elif kind == "vip" and len(parts) >= 2 and parts[1].isdigit():
+        vid = int(parts[1])
+        with get_db() as conn:
+            conn.execute("UPDATE vip_packs SET photo_b64 = ? WHERE id = ?", (data_url, vid))
+        await send_admin_reply(message, f"🖼️ Photo ajoutée au pack VIP #{vid}.", reply_markup=main_menu_keyboard())
+    elif kind == "quiz":
+        raw_q = get_cfg("quiz", "")
+        if not raw_q:
+            await send_admin_reply(message, "Aucun quiz actif.", reply_markup=main_menu_keyboard())
+            return
+        q_obj = json.loads(raw_q)
+        q_obj["photo"] = data_url
+        set_cfg("quiz", json.dumps(q_obj, ensure_ascii=False))
+        await send_admin_reply(message, "🖼️ Photo ajoutée au quiz actif.", reply_markup=main_menu_keyboard())
+    else:
+        await send_admin_reply(message, "Format : `/setphoto tache 1`, `/setphoto vip 1` ou `/setphoto quiz`.", reply_markup=main_menu_keyboard())
 
 
 @dp.message(Command("offre"))
@@ -690,16 +833,16 @@ async def cmd_offre(message: Message):
     raw = (message.text or "")[len("/offre") :].strip()
     parts = raw.split(None, 1)
     if len(parts) < 2:
-        await message.answer("Usage :\n`/offre #ruben Offre spéciale 30% sur votre prochaine opération !`", parse_mode="Markdown")
+        await send_admin_reply(message, "Usage : `/offre #ruben Offre spéciale 30% !`", reply_markup=main_menu_keyboard())
         return
     tag, msg_txt = parts[0], parts[1].strip()
     with get_db() as conn:
         u = _find_user_by_tag_or_id(conn, tag)
         if not u:
-            await message.answer("❌ Membre introuvable. Vérifiez le #nom ou l'ID.")
+            await send_admin_reply(message, "❌ Membre introuvable.", reply_markup=main_menu_keyboard())
             return
         conn.execute("UPDATE users SET special_offer = ? WHERE id = ?", (msg_txt, u["id"]))
-    await message.answer(f"⭐ Offre enregistrée pour #{u['name']} :\n{msg_txt}", reply_markup=main_menu_keyboard())
+    await send_admin_reply(message, f"⭐ Offre enregistrée pour #{u['name']} :\n{msg_txt}", reply_markup=main_menu_keyboard())
 
 
 @dp.callback_query(F.data.startswith("menu:"))
@@ -712,18 +855,24 @@ async def cb_menu(callback: CallbackQuery):
     cid = callback.message.chat.id
     await callback.answer()
 
+    if get_cfg("auto_delete", "on") == "on":
+        try:
+            await callback.message.delete()
+        except Exception:
+            pass
+
     if action == "task":
         ADMIN_WIZARDS[cid] = {"mode": "task", "step": "kind", "data": {}}
-        await callback.message.answer("📋 Assistant Tâche : quel est votre genre de tâche ? (Ex: allez vous abonner sur YouTube)")
+        await send_admin_reply(callback.message, "📋 Assistant Tâche : quel est votre genre de tâche ?")
     elif action == "quiz":
         ADMIN_WIZARDS[cid] = {"mode": "quiz", "step": "question", "data": {}}
-        await callback.message.answer("🧠 Voulez-vous ajouter un quiz ? Écrivez d'abord la question à poser :")
+        await send_admin_reply(callback.message, "🧠 Voulez-vous ajouter un quiz ? Écrivez la question :")
     elif action == "vip":
         ADMIN_WIZARDS[cid] = {"mode": "vip", "step": "item", "data": {}}
-        await callback.message.answer("🛒 Assistant VIP : quel genre de VIP / article ? (Ex: Mini clavier 800 HTG)")
+        await send_admin_reply(callback.message, "🛒 Assistant VIP : quel genre de VIP / article ?")
     elif action == "annonce":
         ADMIN_WIZARDS[cid] = {"mode": "annonce", "step": "text", "data": {}}
-        await callback.message.answer("📢 Écrivez le texte de l'annonce à publier sur le site :")
+        await send_admin_reply(callback.message, "📢 Écrivez le texte de l'annonce :")
     elif action == "offer":
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
@@ -731,27 +880,24 @@ async def cb_menu(callback: CallbackQuery):
                 [InlineKeyboardButton(text="💵 Envoyer un bonus (HTG / %)", callback_data="offer_mode:bonus")],
             ]
         )
-        await callback.message.answer("🎁 Choisissez le type d'offre :", reply_markup=kb)
+        await send_admin_reply(callback.message, "🎁 Choisissez le type d'offre :", reply_markup=kb)
     elif action == "autodel":
         cur = get_cfg("auto_delete", "on")
         nxt = "off" if cur == "on" else "on"
         set_cfg("auto_delete", nxt)
-        await callback.message.answer(
-            f"🧹 Auto-Delete est maintenant : **{'ACTIF' if nxt == 'on' else 'DÉSACTIVÉ'}**",
-            parse_mode="Markdown",
+        await send_admin_reply(
+            callback.message,
+            f"🧹 Auto-Delete : {'ACTIF' if nxt == 'on' else 'DÉSACTIVÉ'}",
             reply_markup=main_menu_keyboard(),
         )
     elif action == "members":
         with get_db() as conn:
             rows = conn.execute("SELECT id, name, phone, balance, pending FROM users ORDER BY balance DESC, id DESC LIMIT 30").fetchall()
-        if not rows:
-            await callback.message.answer("Aucun membre inscrit.", reply_markup=main_menu_keyboard())
-            return
         lines = ["👥 Membres B2K Pay :\n"] + [
-            f"• #{r['name']} (ID {r['id']} · +509 {r['phone']}) — {float(r['balance']):.0f} HTG (Attente: {float(r['pending']):.0f} HTG)"
+            f"• #{r['name']} (ID {r['id']} · +509 {r['phone']}) — {float(r['balance']):.0f} HTG"
             for r in rows
         ]
-        await callback.message.answer("\n".join(lines), reply_markup=main_menu_keyboard())
+        await send_admin_reply(callback.message, "\n".join(lines) if rows else "Aucun membre.", reply_markup=main_menu_keyboard())
     elif action == "history":
         with get_db() as conn:
             rows = conn.execute(
@@ -765,7 +911,7 @@ async def cb_menu(callback: CallbackQuery):
             + "\n\n✅ VALIDÉS :\n"
             + ("\n".join(valides[:12]) if valides else "Aucun")
         )
-        await callback.message.answer(txt[:4000], reply_markup=main_menu_keyboard())
+        await send_admin_reply(callback.message, txt[:4000], reply_markup=main_menu_keyboard())
 
 
 @dp.callback_query(F.data.startswith("offer_mode:"))
@@ -776,12 +922,17 @@ async def cb_offer_mode(callback: CallbackQuery):
     mode = callback.data.split(":", 1)[1]
     cid = callback.message.chat.id
     await callback.answer()
+    if get_cfg("auto_delete", "on") == "on":
+        try:
+            await callback.message.delete()
+        except Exception:
+            pass
     if mode == "promo":
         ADMIN_WIZARDS[cid] = {"mode": "offer_promo", "step": "target", "data": {}}
-        await callback.message.answer("Écrivez le #nom ou l'ID du membre (ex: `#ruben` ou `1`) :", parse_mode="Markdown")
+        await send_admin_reply(callback.message, "Écrivez le #nom ou l'ID du membre (ex: #ruben ou 1) :")
     else:
         ADMIN_WIZARDS[cid] = {"mode": "offer_bonus", "step": "target", "data": {}}
-        await callback.message.answer("Écrivez le #nom ou l'ID du membre qui recevra le bonus (ex: `#ruben` ou `1`) :", parse_mode="Markdown")
+        await send_admin_reply(callback.message, "Écrivez le #nom ou l'ID du membre pour le bonus (ex: #ruben ou 1) :")
 
 
 @dp.message(Command("deltache"))
@@ -792,19 +943,16 @@ async def cmd_deltache(message: Message):
     with get_db() as conn:
         if not raw:
             rows = conn.execute("SELECT id, title, reward FROM tasks WHERE active = 1 ORDER BY id DESC").fetchall()
-            if not rows:
-                await message.answer("Aucune tâche active.")
-                return
-            txt = "\n".join([f"• ID `{r['id']}` — {r['title']} (+{float(r['reward']):.0f} HTG)" for r in rows])
-            await message.answer(f"Envoyez `/deltache ID` (ex: `/deltache 1`) :\n{txt}", parse_mode="Markdown")
+            txt = "\n".join([f"• ID {r['id']} — {r['title']} (+{float(r['reward']):.0f} HTG)" for r in rows]) or "Aucune tâche active."
+            await send_admin_reply(message, f"Envoyez /deltache ID (ex: /deltache 1) :\n{txt}", reply_markup=main_menu_keyboard())
             return
         try:
             tid = int("".join(ch for ch in raw if ch.isdigit()))
         except ValueError:
-            await message.answer("❌ ID invalide.")
+            await send_admin_reply(message, "❌ ID invalide.", reply_markup=main_menu_keyboard())
             return
         conn.execute("UPDATE tasks SET active = 0 WHERE id = ?", (tid,))
-    await message.answer(f"🗑️ Tâche #{tid} supprimée.")
+    await send_admin_reply(message, f"🗑️ Tâche #{tid} supprimée.", reply_markup=main_menu_keyboard())
 
 
 @dp.message(Command("delquiz"))
@@ -812,7 +960,7 @@ async def cmd_delquiz(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
     set_cfg("quiz", "")
-    await message.answer("🗑️ Quiz supprimé.")
+    await send_admin_reply(message, "🗑️ Quiz supprimé.", reply_markup=main_menu_keyboard())
 
 
 @dp.message(Command("delannonce"))
@@ -820,7 +968,7 @@ async def cmd_delannonce(message: Message):
     if not is_authorized_admin(message.chat.id):
         return
     set_cfg("announcement", "")
-    await message.answer("🗑️ Annonce supprimée.")
+    await send_admin_reply(message, "🗑️ Annonce supprimée.", reply_markup=main_menu_keyboard())
 
 
 @dp.message(Command("delvip"))
@@ -831,19 +979,16 @@ async def cmd_delvip(message: Message):
     with get_db() as conn:
         if not raw:
             rows = conn.execute("SELECT id, name, item_name, cost, profit FROM vip_packs WHERE active = 1").fetchall()
-            if not rows:
-                await message.answer("Aucun pack VIP actif.")
-                return
-            txt = "\n".join([f"• ID `{r['id']}` — {r['name']} ({r['item_name']}, {float(r['cost']):.0f} HTG)" for r in rows])
-            await message.answer(f"Envoyez `/delvip ID` (ex: `/delvip 1`) :\n{txt}", parse_mode="Markdown")
+            txt = "\n".join([f"• ID {r['id']} — {r['name']} ({float(r['cost']):.0f} HTG)" for r in rows]) or "Aucun pack VIP actif."
+            await send_admin_reply(message, f"Envoyez /delvip ID (ex: /delvip 1) :\n{txt}", reply_markup=main_menu_keyboard())
             return
         try:
             vid = int("".join(ch for ch in raw if ch.isdigit()))
         except ValueError:
-            await message.answer("❌ ID invalide.")
+            await send_admin_reply(message, "❌ ID invalide.", reply_markup=main_menu_keyboard())
             return
         conn.execute("UPDATE vip_packs SET active = 0 WHERE id = ?", (vid,))
-    await message.answer(f"🗑️ Pack VIP #{vid} supprimé.")
+    await send_admin_reply(message, f"🗑️ Pack VIP #{vid} supprimé.", reply_markup=main_menu_keyboard())
 
 
 @dp.message()
@@ -862,31 +1007,31 @@ async def handle_wizard_messages(message: Message):
     if mode == "annonce":
         ADMIN_WIZARDS.pop(message.chat.id, None)
         set_cfg("announcement", txt)
-        await message.answer(f"📢 Annonce publiée :\n{txt}", reply_markup=main_menu_keyboard())
+        await send_admin_reply(message, f"📢 Annonce publiée :\n{txt}", reply_markup=main_menu_keyboard())
         return
 
     if mode == "offer_promo":
         if step == "target":
             data["target"] = txt
             wiz["step"] = "msg"
-            await message.answer("Écrivez l'offre ou le bénéfice à afficher à ce membre (ex: Offre spéciale 30% de bénéfice sur votre prochain pack) :")
+            await send_admin_reply(message, "Écrivez l'offre ou le bénéfice à afficher à ce membre :")
             return
         if step == "msg":
             ADMIN_WIZARDS.pop(message.chat.id, None)
             with get_db() as conn:
                 u = _find_user_by_tag_or_id(conn, data["target"])
                 if not u:
-                    await message.answer("❌ Membre introuvable.", reply_markup=main_menu_keyboard())
+                    await send_admin_reply(message, "❌ Membre introuvable.", reply_markup=main_menu_keyboard())
                     return
                 conn.execute("UPDATE users SET special_offer = ? WHERE id = ?", (txt, u["id"]))
-            await message.answer(f"⭐ Offre envoyée à #{u['name']} :\n{txt}", reply_markup=main_menu_keyboard())
+            await send_admin_reply(message, f"⭐ Offre envoyée à #{u['name']} :\n{txt}", reply_markup=main_menu_keyboard())
             return
 
     if mode == "offer_bonus":
         if step == "target":
             data["target"] = txt
             wiz["step"] = "amount"
-            await message.answer("Quel bonus voulez-vous envoyer ? Indiquez un montant en HTG (ex: `100`) ou un pourcentage (ex: `50%`) :", parse_mode="Markdown")
+            await send_admin_reply(message, "Indiquez un montant en HTG (ex: 100) ou un pourcentage (ex: 50%) :")
             return
         if step == "amount":
             ADMIN_WIZARDS.pop(message.chat.id, None)
@@ -894,7 +1039,7 @@ async def handle_wizard_messages(message: Message):
             with get_db() as conn:
                 u = _find_user_by_tag_or_id(conn, data["target"])
                 if not u:
-                    await message.answer("❌ Membre introuvable.", reply_markup=main_menu_keyboard())
+                    await send_admin_reply(message, "❌ Membre introuvable.", reply_markup=main_menu_keyboard())
                     return
                 if "%" in txt:
                     pct = float("".join(ch for ch in txt if ch.isdigit() or ch == ".") or "0")
@@ -909,24 +1054,21 @@ async def handle_wizard_messages(message: Message):
                     "INSERT INTO transactions (user_id, tx_type, label, amount, ref, status, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (u["id"], "bonus", label_bonus, bonus_htg, f"BON-{now % 10000}", "Approuvé ✅", "{}", now),
                 )
-            await message.answer(
-                f"💵 Bonus envoyé à #{u['name']} : +{bonus_htg:.0f} HTG ({label_bonus})",
-                reply_markup=main_menu_keyboard(),
-            )
+            await send_admin_reply(message, f"💵 Bonus envoyé à #{u['name']} : +{bonus_htg:.0f} HTG ({label_bonus})", reply_markup=main_menu_keyboard())
             return
 
     if mode == "quiz":
         if step == "question":
             data["question"] = txt
             wiz["step"] = "count"
-            await message.answer("Combien de réponses voulez-vous mettre ? Répondez `2` (Vrai/Faux) ou `4` (4 choix).", parse_mode="Markdown")
+            await send_admin_reply(message, "Combien de réponses voulez-vous mettre ? Répondez 2 ou 4.")
             return
         if step == "count":
             cnt = 2 if txt.startswith("2") else 4
             data["count"] = cnt
             data["options"] = []
             wiz["step"] = "option_1"
-            await message.answer(f"Écrivez la réponse n°1 (sur {cnt}) :")
+            await send_admin_reply(message, f"Écrivez la réponse n°1 (sur {cnt}) :")
             return
         if step.startswith("option_"):
             idx = int(step.split("_")[1])
@@ -934,11 +1076,11 @@ async def handle_wizard_messages(message: Message):
             data["options"].append(txt)
             if idx < cnt:
                 wiz["step"] = f"option_{idx + 1}"
-                await message.answer(f"Écrivez la réponse n°{idx + 1} (sur {cnt}) :")
+                await send_admin_reply(message, f"Écrivez la réponse n°{idx + 1} (sur {cnt}) :")
             else:
                 wiz["step"] = "correct"
                 opts_preview = "\n".join([f"{i + 1}. {o}" for i, o in enumerate(data["options"])])
-                await message.answer(f"Quelle est la réponse vraie ? Répondez avec le numéro (1 à {cnt}) :\n{opts_preview}")
+                await send_admin_reply(message, f"Numéro de la bonne réponse (1 à {cnt}) :\n{opts_preview}")
             return
         if step == "correct":
             try:
@@ -947,7 +1089,7 @@ async def handle_wizard_messages(message: Message):
                 c_idx = 0
             data["correctIndex"] = c_idx
             wiz["step"] = "reward"
-            await message.answer("Quel gain en HTG recevra la personne ? (Ex: 15)")
+            await send_admin_reply(message, "Quel gain en HTG recevra la personne ? (Ex: 15)")
             return
         if step == "reward":
             try:
@@ -955,13 +1097,19 @@ async def handle_wizard_messages(message: Message):
             except ValueError:
                 rew = 15.0
             data["reward"] = rew
+            wiz["step"] = "photo"
+            await send_admin_reply(message, "Envoyez une photo pour le quiz ou répondez non :")
+            return
+        if step == "photo":
+            photo_url = await _extract_photo_data_url(message)
+            data["photo"] = photo_url or ""
             wiz["step"] = "publish"
             opts_preview = "\n".join([f"• {o}" for o in data["options"]])
-            await message.answer(
+            await send_admin_reply(
+                message,
                 f"Récapitulatif :\n• Question : {data['question']}\n{opts_preview}\n"
-                f"• Bonne réponse : {data['options'][data['correctIndex']]}\n• Gain : +{rew:.0f} HTG\n\n"
-                f"Publier maintenant ? Répondez `oui` ou `non`.",
-                parse_mode="Markdown",
+                f"• Bonne réponse : {data['options'][data['correctIndex']]}\n• Gain : +{data['reward']:.0f} HTG\n"
+                f"• Photo : {'Oui' if data['photo'] else 'Non'}\n\nPublier ? Répondez oui ou non.",
             )
             return
         if step == "publish":
@@ -973,36 +1121,43 @@ async def handle_wizard_messages(message: Message):
                     "options": data["options"],
                     "correctIndex": data["correctIndex"],
                     "reward": data["reward"],
+                    "photo": data.get("photo") or "",
                 }
                 set_cfg("quiz", json.dumps(quiz_obj, ensure_ascii=False))
-                await message.answer("✅ Quiz publié sur le site !", reply_markup=main_menu_keyboard())
+                await send_admin_reply(message, "✅ Quiz publié sur le site !", reply_markup=main_menu_keyboard())
             else:
-                await message.answer("❌ Publication annulée.", reply_markup=main_menu_keyboard())
+                await send_admin_reply(message, "❌ Publication annulée.", reply_markup=main_menu_keyboard())
             return
 
     if mode == "task":
         if step == "kind":
             data["title"] = txt
             wiz["step"] = "need_link"
-            await message.answer("Ajoutez le lien (YouTube, TikTok...) ou répondez `non` s'il n'y a pas de lien :")
+            await send_admin_reply(message, "Ajoutez le lien ou répondez non s'il n'y a pas de lien :")
             return
         if step == "need_link":
             data["link"] = "" if txt.lower() in ("non", "no", "aucun", "sans") else txt
             wiz["step"] = "reward"
-            await message.answer("Combien d'argent (en HTG) pour cette tâche ? (Ex: 15)")
+            await send_admin_reply(message, "Combien d'argent (en HTG) pour cette tâche ? (Ex: 15)")
             return
         if step == "reward":
             try:
                 rew = float("".join(ch for ch in txt if ch.isdigit() or ch == ".") or "15")
             except ValueError:
                 rew = 15.0
+            data["reward"] = rew
+            wiz["step"] = "photo"
+            await send_admin_reply(message, "Envoyez une photo pour cette tâche ou répondez non :")
+            return
+        if step == "photo":
+            photo_url = await _extract_photo_data_url(message) or ""
             ADMIN_WIZARDS.pop(message.chat.id, None)
             with get_db() as conn:
                 conn.execute(
                     "INSERT INTO tasks (title, description, reward, link, photo_b64) VALUES (?, ?, ?, ?, ?)",
-                    (data["title"], "Effectuez l'action demandée puis envoyez votre capture photo.", rew, data.get("link") or "", ""),
+                    (data["title"], "Effectuez l'action demandée puis envoyez votre capture photo.", float(data["reward"]), data.get("link") or "", photo_url),
                 )
-            await message.answer(f"✅ Tâche publiée : {data['title']} (+{rew:.0f} HTG)", reply_markup=main_menu_keyboard())
+            await send_admin_reply(message, f"✅ Tâche publiée : {data['title']} (+{float(data['reward']):.0f} HTG)", reply_markup=main_menu_keyboard())
             return
 
     if mode == "vip":
@@ -1010,7 +1165,7 @@ async def handle_wizard_messages(message: Message):
             data["item_name"] = txt
             data["name"] = f"VIP · {txt}"
             wiz["step"] = "cost"
-            await message.answer("Quel est le prix / mise du pack VIP en HTG ? (Ex: 800)")
+            await send_admin_reply(message, "Quel est le prix / mise du pack VIP en HTG ? (Ex: 800)")
             return
         if step == "cost":
             try:
@@ -1019,22 +1174,29 @@ async def handle_wizard_messages(message: Message):
                 cost = 800.0
             data["cost"] = cost
             wiz["step"] = "profit"
-            await message.answer("Quel profit en HTG voulez-vous donner après validation ? (Ex: 250 ou 300)")
+            await send_admin_reply(message, "Quel profit en HTG voulez-vous donner après validation ? (Ex: 250)")
             return
         if step == "profit":
             try:
                 profit = float("".join(ch for ch in txt if ch.isdigit() or ch == ".") or "250")
             except ValueError:
                 profit = 250.0
-            total_ret = float(data["cost"]) + profit
+            data["profit"] = profit
+            data["total_return"] = float(data["cost"]) + profit
+            wiz["step"] = "photo"
+            await send_admin_reply(message, "Envoyez une photo pour ce pack VIP ou répondez non :")
+            return
+        if step == "photo":
+            photo_url = await _extract_photo_data_url(message) or ""
             ADMIN_WIZARDS.pop(message.chat.id, None)
             with get_db() as conn:
                 conn.execute(
                     "INSERT INTO vip_packs (name, item_name, cost, profit, total_return, photo_b64) VALUES (?, ?, ?, ?, ?, ?)",
-                    (data["name"], data["item_name"], float(data["cost"]), profit, total_ret, ""),
+                    (data["name"], data["item_name"], float(data["cost"]), float(data["profit"]), float(data["total_return"]), photo_url),
                 )
-            await message.answer(
-                f"✅ Nouveau pack VIP créé : {data['item_name']} ({float(data['cost']):.0f} HTG → +{profit:.0f} HTG profit)",
+            await send_admin_reply(
+                message,
+                f"✅ Pack VIP créé : {data['item_name']} ({float(data['cost']):.0f} HTG → +{float(data['profit']):.0f} HTG profit)",
                 reply_markup=main_menu_keyboard(),
             )
             return
@@ -1104,6 +1266,7 @@ async def cb_admin_action(callback: CallbackQuery):
     if get_cfg("auto_delete", "on") == "on":
         try:
             await callback.message.delete()
+            await track_and_purge_bot_messages(callback.message.chat.id, keep_latest=2)
             return
         except Exception:
             pass
